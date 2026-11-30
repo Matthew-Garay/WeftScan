@@ -282,7 +282,8 @@ class AddressMap(tk.Canvas):
 
     MAX_CELLS = 1024
     PER_ROW = 128
-    CAPTION = "Each stitch is one address{of}. Raised stitches answered; click one to "               "select that device."
+    CAPTION = ("Each stitch is one address{of}. Raised stitches answered; click one to "
+               "select that device.")
     #: Row status -> palette colour of the stitch.
     DYES = {"online": "accent", "favorite": "accent", "new": "ink", "risk": "warn",
             "danger": "danger"}

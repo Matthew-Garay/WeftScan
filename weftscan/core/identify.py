@@ -22,6 +22,8 @@ import time
 import urllib.error
 import urllib.request
 
+from .models import USER_AGENT
+
 #: Ports worth probing for a device identity.
 #: The first four are the overwhelming majority of web interfaces; the rest are
 #: the alternate ports real hardware ships on. A single list used to stop at
@@ -275,7 +277,7 @@ def probe_http_identity(ip: str, port: int, timeout: float = 1.5) -> tuple[str, 
             break
         request = urllib.request.Request(
             f"{scheme}://{ip}:{port}{path}",
-            headers={"User-Agent": "WeftScan/1.0"},
+            headers={"User-Agent": USER_AGENT},
         )
         try:
             with opener.open(request, timeout=remaining) as response:
@@ -385,7 +387,7 @@ def probe_device_description(ip: str, port: int, timeout: float = 2.0) -> dict:
     for path in DEVICE_DESCRIPTION_PATHS:
         try:
             request = urllib.request.Request(
-                base + path, headers={"User-Agent": "WeftScan/1.0"}
+                base + path, headers={"User-Agent": USER_AGENT}
             )
             with urllib.request.urlopen(request, timeout=timeout) as response:
                 body = response.read(8192).decode("utf-8", errors="replace")

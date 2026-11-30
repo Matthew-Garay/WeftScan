@@ -98,6 +98,14 @@ class SettingsFile(unittest.TestCase):
                 settings.Settings(profile="quick").save()
                 self.assertEqual(settings.Settings.load().profile, "quick")
 
+            # A damaged newer file must not hide a valid older one.
+            current.unlink()
+            ip_scanner.write_text("{ truncated", encoding="utf-8")
+            with mock.patch.multiple(settings, SETTINGS_FILE=current,
+                                     _DEFAULT_SETTINGS_FILE=current,
+                                     LEGACY_SETTINGS_FILES=(ip_scanner, ip_inspector)):
+                self.assertEqual(settings.Settings.load().profile, "iot")
+
 
 class ToolsCatalogue(unittest.TestCase):
 
