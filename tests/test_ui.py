@@ -14,13 +14,13 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from ip_scanner.core.models import Device, Port, ScannerEvent
+from weftscan.core.models import Device, Port, ScannerEvent
 
 try:
-    from ip_scanner.interface import settings as settings_module
-    from ip_scanner.interface import ui
-    from ip_scanner.interface.settings import Settings
-    from ip_scanner.interface.widgets import COL_PORTS
+    from weftscan.interface import settings as settings_module
+    from weftscan.interface import ui
+    from weftscan.interface.settings import Settings
+    from weftscan.interface.widgets import COL_PORTS
     _GUI = True
 except Exception:  # pragma: no cover - no tkinter, no interface
     _GUI = False
@@ -76,7 +76,7 @@ class EventContract(WindowTestCase):
     def test_phases_match_the_engine(self):
         """The constants must be the strings core/network.py emits."""
         import inspect
-        from ip_scanner.core import network
+        from weftscan.core import network
         source = inspect.getsource(network)
         for phase in (ui.PHASE_DEVICE, ui.PHASE_FINISHED, ui.PHASE_CANCELLED,
                       ui.PHASE_ERROR, *ui.PROGRESS_PHASES):
@@ -362,7 +362,7 @@ class NativeWindow(WindowTestCase):
         self.assertEqual(str(open_with.entrycget("Remote Desktop (RDP)", "state")), "disabled")
 
     def test_saved_results_can_be_reopened(self):
-        from ip_scanner.actions.exporter import export_json
+        from weftscan.actions.exporter import export_json
         path = Path(self._tmp.name) / "results.json"
         export_json([_device("10.0.0.8", "printer", (9100,))], path,
                     {"range": "10.0.0.0/24"})
@@ -388,6 +388,41 @@ class PureHelpers(unittest.TestCase):
         self.assertTrue(ui.matches_filter(device, "hikv"))
         self.assertTrue(ui.matches_filter(device, "554"))
         self.assertFalse(ui.matches_filter(device, "cisco"))
+
+
+@unittest.skipUnless(_GUI, "the interface needs tkinter")
+class Weave(WindowTestCase):
+    """The address map drawn as a weave: hits follow the drawn stitches."""
+
+    def _weave(self, count):
+        from weftscan.interface.widgets import AddressMap
+
+        weave = AddressMap(self.app)
+        weave.place(x=0, y=0, width=1280)
+        self.app.update_idletasks()
+        addresses = [f"10.0.{i // 256}.{i % 256}" for i in range(count)]
+        weave.set_range(addresses)
+        return weave, addresses
+
+    def test_a_raised_stitch_picks_its_own_row(self):
+        weave, addresses = self._weave(256)
+        upper, lower = addresses[0], addresses[weave.PER_ROW]
+        weave.set_device(upper, "online")
+        weave.set_device(lower, "risk")
+        x0, y0, x1, _y1 = weave.coords(weave._cells[lower])
+        # The top edge of the lower stitch stands out into the row above.
+        self.assertEqual(weave._address_at((x0 + x1) / 2, y0 + 0.5), lower)
+
+    def test_answering_raises_and_dyes_the_stitch(self):
+        weave, addresses = self._weave(16)
+        ip = addresses[1]
+        before = weave.coords(weave._cells[ip])
+        weave.set_device(ip, "danger")
+        after = weave.coords(weave._cells[ip])
+        self.assertLess(after[1], before[1])
+        self.assertGreater(after[3], before[3])
+        from weftscan.interface import theme
+        self.assertEqual(weave.itemcget(weave._cells[ip], "fill"), theme.PALETTE.danger)
 
 
 if __name__ == "__main__":
