@@ -390,10 +390,6 @@ class PureHelpers(unittest.TestCase):
         self.assertFalse(ui.matches_filter(device, "cisco"))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 @unittest.skipUnless(_GUI, "the interface needs tkinter")
 class Weave(WindowTestCase):
     """The address map drawn as a weave: hits follow the drawn stitches."""
@@ -427,3 +423,7 @@ class Weave(WindowTestCase):
         self.assertGreater(after[3], before[3])
         from weftscan.interface import theme
         self.assertEqual(weave.itemcget(weave._cells[ip], "fill"), theme.PALETTE.danger)
+
+
+if __name__ == "__main__":
+    unittest.main()

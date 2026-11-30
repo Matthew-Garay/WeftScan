@@ -55,7 +55,7 @@ from ..actions.menu import (
     wake_device,
 )
 from ..analysis.exposure import exposure_findings, exposure_score
-from ..core.models import Device, ScannerEvent
+from ..core.models import APP_NAME, APP_VERSION, Device, ScannerEvent
 from ..core.network import NetworkScanner
 from ..core.utils import (
     default_gateway,
@@ -93,9 +93,7 @@ __all__ = [
     "TREE_COLUMNS", "device_row", "matches_filter",
 ]
 
-APP_NAME = "WeftScan"
 APP_AUTHOR = "Matthew Garay"
-APP_VERSION = "4.0"
 
 WINDOW_SIZE = (1280, 760)
 WINDOW_MINIMUM = (900, 520)

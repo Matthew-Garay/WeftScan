@@ -52,6 +52,22 @@ class Cli(unittest.TestCase):
         code = cli.run(list(argv), out=out, err=err, scanner=scanner)
         return code, out.getvalue(), err.getvalue(), scanner
 
+    def test_a_legacy_console_encoding_never_crashes_the_scan(self):
+        # A Windows console is often cp1252: a hostname with an emoji or CJK
+        # characters must not raise UnicodeEncodeError, and progress lines
+        # must stay plain ASCII so UTF-8 terminals do not show "�".
+        raw_out, raw_err = io.BytesIO(), io.BytesIO()
+        # main() wraps the console this way before calling run().
+        out = cli._tolerant(io.TextIOWrapper(raw_out, encoding="cp1252", errors="strict"))
+        err = cli._tolerant(io.TextIOWrapper(raw_err, encoding="cp1252", errors="strict"))
+        devices = [Device(ip_address="10.0.0.7", hostname="salón-\U0001f4fa-客厅")]
+        code = cli.run(["10.0.0.0/24"], out=out, err=err, scanner=FakeScanner(devices))
+        out.flush()
+        err.flush()
+        self.assertEqual(code, cli.EXIT_OK)
+        self.assertIn(b"10.0.0.7", raw_out.getvalue())
+        raw_err.getvalue().decode("ascii")      # progress output is pure ASCII
+
     def test_prints_a_table_and_a_summary(self):
         code, out, _err, _scanner = self._run("10.0.0.0/24", "-q")
         self.assertEqual(code, cli.EXIT_OK)

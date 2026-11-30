@@ -14,7 +14,7 @@ import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 
-from ..core.models import Device, HttpReport, SecurityFinding, TlsReport
+from ..core.models import USER_AGENT, Device, HttpReport, SecurityFinding, TlsReport
 
 #: HTTP headers that harden a site when present: (header, severity, meaning).
 SECURITY_HEADERS: tuple[tuple[str, str, str], ...] = (
@@ -178,7 +178,7 @@ def audit_http(url: str, timeout: float = 6.0) -> HttpReport:
     started = time.perf_counter()
 
     request = urllib.request.Request(
-        url, method="GET", headers={"User-Agent": "WeftScan/1.0"}
+        url, method="GET", headers={"User-Agent": USER_AGENT}
     )
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
