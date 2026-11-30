@@ -169,7 +169,7 @@ def run(argv: Sequence[str] | None = None, out: TextIO | None = None,
         _follow(scanner, done, err, quiet=args.quiet)
     except KeyboardInterrupt:
         stop.set()
-        print("\nStopping…", file=err)
+        print("\nStopping...", file=err)
         done.wait(15)
         return EXIT_INTERRUPTED
 
@@ -215,12 +215,29 @@ def _follow(scanner: NetworkScanner, done: threading.Event, err: TextIO, quiet: 
         if event.phase == "Ports" and event.total:
             text += f" {event.completed * 100 // event.total}%"
         if text != last:
-            print(f"  {text}…", file=err)
+            print(f"  {text}...", file=err)
             last = text
 
 
+def _tolerant(stream: TextIO) -> TextIO:
+    """Let a console in a legacy code page (cp1252, cp437) print any hostname.
+
+    Characters the encoding cannot represent become "?" instead of raising
+    UnicodeEncodeError halfway through the results table.
+    """
+    reconfigure = getattr(stream, "reconfigure", None)
+    if reconfigure is not None:
+        try:
+            reconfigure(errors="replace")
+        except (ValueError, OSError):  # detached or closed stream
+            pass
+    return stream
+
+
 def main() -> int:
-    return run()
+    # Only the real console is made tolerant; run() leaves streams it is
+    # handed exactly as they were.
+    return run(out=_tolerant(sys.stdout), err=_tolerant(sys.stderr))
 
 
 if __name__ == "__main__":

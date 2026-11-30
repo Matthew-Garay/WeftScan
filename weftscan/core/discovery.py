@@ -32,6 +32,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from xml.etree import ElementTree
 
+from .models import USER_AGENT
 from .hostnames import _encode_name, _read_name, _skip_name
 
 
@@ -215,7 +216,7 @@ def fetch_upnp_description(location: str, timeout: float = DESCRIPTION_TIMEOUT) 
     if not location.lower().startswith("http://"):
         return info
     try:
-        request = urllib.request.Request(location, headers={"User-Agent": "WeftScan/1.0"})
+        request = urllib.request.Request(location, headers={"User-Agent": USER_AGENT})
         with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310
             body = response.read(65536)
     except Exception:  # noqa: BLE001 - a description is a nicety

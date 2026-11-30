@@ -13,6 +13,11 @@ from typing import Literal
 
 PortState = Literal["open", "closed", "filtered"]
 
+#: Product identity, shared by the window, the reports and the HTTP probes.
+APP_NAME = "WeftScan"
+APP_VERSION = "4.0"
+USER_AGENT = f"{APP_NAME}/{APP_VERSION}"
+
 #: Ports most often exposed by reachable machines. Kept as the fallback name
 #: for the well-known services and the report writer.
 COMMON_PORTS: tuple[int, ...] = (

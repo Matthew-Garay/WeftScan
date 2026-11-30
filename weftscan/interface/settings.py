@@ -25,12 +25,19 @@ LEGACY_SETTINGS_FILES = (
 )
 
 
-def _source_file() -> Path:
+def _source_files() -> tuple[Path, ...]:
+    """Files to read settings from, in order; the first valid one wins."""
     if SETTINGS_FILE == _DEFAULT_SETTINGS_FILE and not SETTINGS_FILE.exists():
-        for legacy in LEGACY_SETTINGS_FILES:
-            if legacy.exists():
-                return legacy
-    return SETTINGS_FILE
+        return LEGACY_SETTINGS_FILES
+    return (SETTINGS_FILE,)
+
+
+def _read_dict(path: Path) -> dict | None:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
 
 
 @dataclass
@@ -70,12 +77,9 @@ class Settings:
 
     @classmethod
     def load(cls, path: Path | None = None) -> "Settings":
-        path = path or _source_file()
-        try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return cls()
-        if not isinstance(data, dict):
+        candidates = (path,) if path else _source_files()
+        data = next(filter(None, map(_read_dict, candidates)), None)
+        if data is None:
             return cls()
         known = {f.name for f in fields(cls)}
         settings = cls()
