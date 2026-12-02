@@ -26,6 +26,7 @@ from typing import Sequence, TextIO
 from . import i18n
 from .actions.exporter import export
 from .analysis.exposure import exposure_findings, exposure_score
+from .core.devicetype import category_name
 from .core.models import Device, ScannerEvent
 from .core.network import NetworkScanner
 from .core.utils import is_elevated, local_network_hint, plan_targets
@@ -93,12 +94,19 @@ def build_request(args: argparse.Namespace, target: str):
     return profile.to_request(target, **overrides)
 
 
+def _type_label(device: Device) -> str:
+    """The category the window shows; the TTL fingerprint only when none was decided."""
+    if device.category:
+        return category_name(device.category)
+    return i18n.device_type_label(device.device_type)
+
+
 def format_table(devices: Sequence[Device]) -> str:
     """Fixed-width text table of the results."""
     headers = ("IP", "MAC", "NAME", "VENDOR", "TYPE", "RISK", "OPEN PORTS")
     rows = [(
         d.ip_address, d.mac_address or "-", (d.hostname or "-")[:24],
-        (d.vendor or d.model or "-")[:26], i18n.device_type_label(d.device_type)[:14],
+        (d.vendor or d.model or "-")[:26], _type_label(d)[:14],
         str(d.risk_score) if d.risk_score else "-", d.ports_compact(),
     ) for d in devices]
     widths = [max(len(h), *(len(r[i]) for r in rows)) if rows else len(h)

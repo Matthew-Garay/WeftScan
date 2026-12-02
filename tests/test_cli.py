@@ -179,5 +179,19 @@ class SilentHostRetry(unittest.TestCase):
         self.assertEqual(len(calls), 3)
 
 
+class TypeColumn(unittest.TestCase):
+
+    def test_type_column_shows_the_category_not_the_ttl_guess(self):
+        """An Epson printer answers with a Linux TTL; the table must say Printer."""
+        printer = Device(ip_address="192.168.1.68", vendor="Seiko Epson Corporation",
+                         device_type="Linux Server", category="printer")
+        self.assertIn("Printer", cli.format_table([printer]))
+        self.assertNotIn("Linux Server", cli.format_table([printer]))
+
+    def test_type_column_falls_back_to_the_fingerprint(self):
+        device = Device(ip_address="10.0.0.9", device_type="Linux Server")
+        self.assertIn("Linux Server", cli.format_table([device]))
+
+
 if __name__ == "__main__":
     unittest.main()
