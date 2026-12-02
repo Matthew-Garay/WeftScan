@@ -52,7 +52,7 @@ def dns_lookup(domain: str, record_type: str = "A") -> ToolResult:
     else:
         code, stdout, stderr = _run(["nslookup", "-type=" + record_type, domain])
         if code != 0:
-            result.ok, result.error = False, stderr.strip() or "nslookup fallo"
+            result.ok, result.error = False, stderr.strip() or "nslookup failed"
         else:
             result.lines = [line.strip() for line in stdout.splitlines() if line.strip()]
             result.ok = True
@@ -87,25 +87,51 @@ def zone_transfer(domain: str) -> ToolResult:
         result.ok, result.error = False, "Empty domain"
         return result
 
+    domain = domain.strip()
     _code, stdout, _err = _run(["nslookup", "-type=NS", domain], timeout=15.0)
-    servers = [line.strip() for line in stdout.splitlines() if line.strip().startswith("NS")]
+    servers = _name_servers(stdout)
     if not servers:
         result.ok, result.error = False, "Could not fetch the NS servers"
         return result
 
-    for record in servers:
-        code, stdout, _stderr = _run(["nslookup", "-type=AXFR", domain, record], timeout=20.0)
-        if code == 0 and "Transfer failed" not in stdout and len(stdout.splitlines()) > 5:
-            lines = [line.strip() for line in stdout.splitlines() if line.strip()]
-            result.lines = lines
-            result.output = "\n".join(lines)
-            result.ok = True
-            return result
-
+    # Windows nslookup has no -type=AXFR; a zone listing is only available
+    # through the interactive ``ls -d`` command, so it is fed on stdin.
     result.ok = True
-    result.output = "Transferencia rechazada (configuracion correcta)"
-    result.lines = [result.output]
+    for server in servers:
+        _code, stdout, _stderr = _run(
+            ["nslookup"], timeout=20.0, input=f"server {server}\nls -d {domain}\nexit\n")
+        records = _zone_records(stdout)
+        if records:
+            result.lines = [f"Zone transfer ALLOWED by {server} ({len(records)} records):",
+                            *records]
+            result.output = "\n".join(result.lines)
+            return result
+        result.lines.append(f"{server}: refused")
+
+    result.lines.append("Every name server refused the transfer (correct configuration)")
+    result.output = "\n".join(result.lines)
     return result
+
+
+def _name_servers(stdout: str) -> list[str]:
+    """Name servers from ``nslookup -type=NS``; the ``nameserver =`` key is never translated."""
+    servers = []
+    for line in stdout.splitlines():
+        if "nameserver =" in line:
+            server = line.split("=", 1)[1].strip().rstrip(".")
+            if server and server not in servers:
+                servers.append(server)
+    return servers
+
+
+def _zone_records(stdout: str) -> list[str]:
+    """Records listed by ``ls -d``; a real transfer always begins with the SOA record."""
+    records = []
+    for line in stdout.splitlines():
+        text = line.strip()
+        if text and line[:1].isspace() and not text.startswith((">", "*")):
+            records.append(text)
+    return records if any(" SOA " in f" {r} " for r in records) else []
 
 
 def email_security_records(domain: str) -> ToolResult:
@@ -211,7 +237,7 @@ def traceroute(target: str, max_hops: int = 20) -> ToolResult:
         result.ok, result.error = False, "traceroute is not available on this system"
         return result
     if code not in (0, 1):
-        result.ok, result.error = False, stderr.strip() or "tracert fallo"
+        result.ok, result.error = False, stderr.strip() or "tracert failed"
         return result
 
     result.hops = parse_traceroute(stdout)
@@ -332,7 +358,7 @@ def whois_lookup(query: str) -> ToolResult:
             result.ok, result.error = False, "whois no disponible (ni comando ni TCP)"
             return result
     elif code != 0:
-        result.ok, result.error = False, stderr.strip() or "whois fallo"
+        result.ok, result.error = False, stderr.strip() or "whois failed"
         return result
 
     result.lines = [line.rstrip() for line in stdout.splitlines() if line.strip()]
@@ -453,9 +479,9 @@ def subnet_details(cidr: str) -> ToolResult:
     Break a CIDR block down into every field the calculator displays.
 
     The structured record travels in ``result.data``; the console pane keeps
-    using the Spanish text produced by :func:`subnet_info`.
+    using the text produced by :func:`subnet_info`.
     """
-    result = ToolResult(name=f"Subred: {cidr}")
+    result = ToolResult(name=f"Subnet: {cidr}")
     try:
         network = ipaddress.ip_network(cidr.strip(), strict=False)
     except ValueError as exc:

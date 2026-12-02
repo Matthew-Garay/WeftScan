@@ -1,5 +1,17 @@
 # Changelog
 
+## 4.0.1
+
+- Zone transfer works: name servers are read from the `nameserver =`
+  lines and the zone is requested with `nslookup`'s interactive `ls -d`,
+  since Windows `nslookup` has no `-type=AXFR`.
+- HTTP headers: a certificate Python cannot verify no longer hides the
+  headers; it is reported as a finding instead.
+- Command line: the TYPE column shows the device category (Printer,
+  Phone...) like the window, not the raw TTL guess.
+- The last Spanish messages in the tools are now English.
+- CI also runs pyflakes.
+
 ## 4.0
 
 - New name: **WeftScan** (package `weftscan`, `WeftScan.exe`, repository

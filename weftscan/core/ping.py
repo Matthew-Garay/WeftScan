@@ -39,11 +39,17 @@ def console_encoding() -> str:
         return "mbcs"
 
 
-def run_command(command: list[str], timeout: float = 20.0) -> tuple[int, str, str]:
-    """Run an external tool, returning ``(code, stdout, stderr)``."""
+def run_command(command: list[str], timeout: float = 20.0,
+                input: str | None = None) -> tuple[int, str, str]:
+    """Run an external tool, returning ``(code, stdout, stderr)``.
+
+    ``input`` is written to the tool's standard input, for console programs
+    such as ``nslookup`` that only offer some commands interactively.
+    """
     try:
         completed = subprocess.run(
             command,
+            input=input,
             capture_output=True,
             text=True,
             timeout=timeout,

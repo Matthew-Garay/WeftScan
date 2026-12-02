@@ -180,20 +180,41 @@ def audit_http(url: str, timeout: float = 6.0) -> HttpReport:
     request = urllib.request.Request(
         url, method="GET", headers={"User-Agent": USER_AGENT}
     )
+    cert_problem = ""
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        _fetch_headers(report, request, timeout, None)
+    except (urllib.error.URLError, OSError, ValueError) as exc:
+        reason = getattr(exc, "reason", exc)
+        if isinstance(reason, ssl.SSLCertVerificationError):
+            # Devices on a LAN rarely carry a trusted certificate, and Python
+            # does not fetch missing intermediates as Windows does. The headers
+            # are still worth auditing; the certificate becomes a finding.
+            cert_problem = getattr(reason, "verify_message", "") or str(reason)
+            try:
+                _fetch_headers(report, request, timeout, ssl._create_unverified_context())
+            except (urllib.error.URLError, OSError, ValueError) as retry_exc:
+                report.error = str(retry_exc)
+        else:
+            report.error = str(exc)
+
+    report.elapsed_ms = round((time.perf_counter() - started) * 1000, 1)
+    report.server = report.headers.get("Server", "")
+    report.findings = _http_findings(report)
+    if cert_problem and report.status_code is not None:
+        report.findings.insert(0, ("medium", f"TLS certificate could not be verified ({cert_problem})"))
+    return report
+
+
+def _fetch_headers(report: HttpReport, request: urllib.request.Request,
+                   timeout: float, context: ssl.SSLContext | None) -> None:
+    """Fill the status and headers; an HTTP error status is still a response."""
+    try:
+        with urllib.request.urlopen(request, timeout=timeout, context=context) as response:
             report.status_code = response.status
             report.headers = dict(response.headers.items())
     except urllib.error.HTTPError as exc:
         report.status_code = exc.code
         report.headers = dict((exc.headers or {}).items())
-    except (urllib.error.URLError, OSError, ValueError) as exc:
-        report.error = str(exc)
-
-    report.elapsed_ms = round((time.perf_counter() - started) * 1000, 1)
-    report.server = report.headers.get("Server", "")
-    report.findings = _http_findings(report)
-    return report
 
 
 def _http_findings(report: HttpReport) -> list[tuple[str, str]]:
