@@ -109,6 +109,11 @@ class DeviceInfo:
     manufacturer: str = ""
     model: str = ""
     model_number: str = ""
+    model_description: str = ""
+    serial_number: str = ""
+    firmware: str = ""
+    #: Web page the device names for its own settings (UPnP presentationURL).
+    admin_url: str = ""
     upnp_types: set[str] = field(default_factory=set)
     #: DNS-SD service types published (e.g. "_googlecast._tcp").
     services: set[str] = field(default_factory=set)
@@ -120,6 +125,7 @@ class DeviceInfo:
 
     def merge(self, other: "DeviceInfo") -> None:
         for name in ("friendly_name", "manufacturer", "model", "model_number",
+                     "model_description", "serial_number", "firmware", "admin_url",
                      "server", "mdns_host"):
             if not getattr(self, name) and getattr(other, name):
                 setattr(self, name, getattr(other, name))
@@ -244,8 +250,22 @@ def parse_upnp_description(body: bytes, ip: str) -> DeviceInfo:
             info.manufacturer = values.get("manufacturer", "")
             info.model = values.get("modelName", "") or values.get("modelDescription", "")
             info.model_number = values.get("modelNumber", "")
-    if info.model_number and info.model_number.lower() in info.model.lower():
+            info.model_description = values.get("modelDescription", "")
+            info.serial_number = values.get("serialNumber", "")
+            info.firmware = (values.get("firmwareVersion") or values.get("softwareVersion")
+                             or values.get("swVersion", ""))
+            info.admin_url = values.get("presentationURL", "")
+    number = info.model_number.lower()
+    # Some firmware fills modelNumber with filler such as "Huawei Device".
+    if number and (number in info.model.lower() or number in ("device", "1", "1.0")
+                   or number == f"{info.manufacturer.lower()} device"):
         info.model_number = ""
+    if info.model_description.lower() == info.model.lower():
+        info.model_description = ""
+    if info.admin_url.startswith("/"):
+        info.admin_url = f"http://{ip}{info.admin_url}"
+    elif info.admin_url and not info.admin_url.startswith(("http://", "https://")):
+        info.admin_url = ""
     return info
 
 

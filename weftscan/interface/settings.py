@@ -50,6 +50,8 @@ class Settings:
     identify_models: bool = True
     only_open: bool = False
     appearance: str = "system"
+    #: Interface language code, see i18n.LANGUAGES.
+    language: str = "en"
     last_range: str = ""
     favorites: list[str] = field(default_factory=list)
     #: MAC (or IP when no MAC) -> first time seen, to flag new devices.

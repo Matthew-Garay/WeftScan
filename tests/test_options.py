@@ -37,7 +37,9 @@ class Profiles(unittest.TestCase):
 
     def test_lookup_by_key_and_name(self):
         self.assertIs(get_profile("full"), profiles.FULL)
-        self.assertIs(get_profile("Full (1-1024)"), profiles.FULL)
+        self.assertIs(get_profile("Full (1-1024)"), profiles.FULL)   # saved by 4.0
+        # Full must reach the printer port and other services above 1024.
+        self.assertTrue({9100, 8080, 3306, 62078} <= set(profiles.FULL.ports))
         self.assertIs(get_profile("missing"), profiles.STANDARD)
 
     def test_to_request_applies_overrides(self):

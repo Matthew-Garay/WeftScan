@@ -90,6 +90,19 @@ class Upnp(unittest.TestCase):
         self.assertEqual(info.best_model, "OLED55C1")
         self.assertIn("urn:schemas-upnp-org:device:MediaRenderer:1", info.upnp_types)
 
+    def test_router_description_keeps_serial_and_admin_page(self):
+        # Shape of a real Huawei ONT: filler modelNumber, relative-free URL.
+        info = parse_upnp_description(b"""<root><device>
+  <friendlyName>Huawei IGD</friendlyName><manufacturer>Huawei</manufacturer>
+  <modelName>Huawei EchoLife Series</modelName><modelNumber>Huawei Device</modelNumber>
+  <modelDescription>Huawei EchoLife Series</modelDescription>
+  <serialNumber>4857544300000000</serialNumber>
+  <presentationURL>/</presentationURL></device></root>""", "192.168.1.254")
+        self.assertEqual(info.best_model, "Huawei EchoLife Series")
+        self.assertEqual(info.serial_number, "4857544300000000")
+        self.assertEqual(info.admin_url, "http://192.168.1.254/")
+        self.assertEqual(info.model_description, "")
+
     def test_generic_class_names_are_not_names(self):
         info = DeviceInfo(ip="10.0.0.1", friendly_name="Huawei IGD")
         self.assertEqual(info.best_name, "")

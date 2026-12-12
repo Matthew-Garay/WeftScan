@@ -105,6 +105,21 @@ class PortsColumn(unittest.TestCase):
             self.assertEqual(len(re.findall(r"\d+", cell)), count,
                              "with %d ports the cell says otherwise" % count)
 
+    def test_name_and_brand_columns_say_something_useful(self):
+        try:
+            from weftscan.interface.widgets import brand, brand_model_text, display_name
+        except Exception as exc:  # pragma: no cover - no tkinter
+            self.skipTest("no interface: %s" % exc)
+        self.assertEqual(brand("HUAWEI TECHNOLOGIES CO.,LTD"), "Huawei")
+        self.assertEqual(brand("CLOUD NETWORK TECHNOLOGY SINGAPORE PTE. LTD."),
+                         "Cloud Network Technology Singapore")
+        printer = Device(ip_address="10.0.0.5", vendor="Seiko Epson Corporation",
+                         model="EPSON L6370 Series", category="printer")
+        self.assertEqual(brand_model_text(printer), "EPSON L6370 Series")
+        # An unnamed device is described, not shown as a second copy of its IP.
+        self.assertEqual(display_name(printer), "Seiko Epson printer")
+        self.assertEqual(display_name(printer, alias="Front desk"), "Front desk")
+
     def test_the_ports_column_is_wide_enough(self):
         try:
             from weftscan.interface.widgets import COL_PORTS, TREE_COLUMNS

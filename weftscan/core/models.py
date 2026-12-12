@@ -15,7 +15,7 @@ PortState = Literal["open", "closed", "filtered"]
 
 #: Product identity, shared by the window, the reports and the HTTP probes.
 APP_NAME = "WeftScan"
-APP_VERSION = "4.0"
+APP_VERSION = "4.1"
 USER_AGENT = f"{APP_NAME}/{APP_VERSION}"
 
 #: Ports most often exposed by reachable machines. Kept as the fallback name
@@ -24,6 +24,18 @@ COMMON_PORTS: tuple[int, ...] = (
     21, 22, 23, 25, 53, 80, 110, 135, 139, 143, 389, 443, 445, 587, 631,
     993, 995, 1433, 3306, 3389, 5000, 5432, 5900, 6379, 8080, 8443, 9100,
 )
+
+#: The ports most often found open on home and office networks.
+STANDARD_PORTS: tuple[int, ...] = tuple(sorted({
+    7, 9, 13, 21, 22, 23, 25, 26, 37, 53, 79, 80, 81, 88, 106, 110, 111, 113,
+    119, 135, 139, 143, 144, 179, 199, 389, 427, 443, 444, 445, 465, 513, 514,
+    515, 543, 544, 548, 554, 587, 631, 646, 873, 990, 993, 995, 1025, 1026,
+    1027, 1028, 1029, 1110, 1433, 1720, 1723, 1755, 1900, 2000, 2001, 2049,
+    2121, 2717, 3000, 3128, 3306, 3389, 3986, 4899, 5000, 5009, 5051, 5060,
+    5101, 5190, 5357, 5432, 5631, 5666, 5800, 5900, 6000, 6001, 6646, 7070,
+    8000, 8008, 8009, 8080, 8081, 8443, 8888, 9100, 9999, 10000, 32768,
+    49152, 49153, 49154, 49155, 49156, 49157,
+}))
 
 #: Every port the scanner sweeps. The operator no longer picks a port list, so
 #: the range is fixed and every sweep asks the same question: which of these is

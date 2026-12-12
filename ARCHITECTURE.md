@@ -13,7 +13,7 @@ weftscan/
   actions/     Things you can do to a device: export, open RDP/web, Wake-on-LAN
   nettools/    Diagnostics (tools.py), continuous monitor, scan profiles
   interface/   Everything that touches tkinter
-  i18n.py      Text catalogue (device types, findings); the app runs in English
+  i18n.py      Text catalogue and tr(): English source text, translations in locales/*.json
   main.py      Development entry point (python -m weftscan.main)
   cli.py       Command-line scanner (headless: no tkinter import)
   __main__.py  python -m weftscan: the window, or the CLI when given arguments

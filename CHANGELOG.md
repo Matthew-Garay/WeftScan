@@ -1,5 +1,26 @@
 # Changelog
 
+## 4.1
+
+- Open ports no longer go missing on sleepy devices: a host that answered
+  nothing during a Full sweep gets a second, slower pass over the common
+  ports (before, only lists up to 256 ports were retried, so a dozing Wi-Fi
+  printer was listed with no ports at all).
+- **Full** profile now covers 1-1024 plus the common services above it
+  (9100 printing, 8080, 3306, 5555, 8008/8009, 62078...).
+- More device details: serial number, firmware, model description and the
+  admin page URL when the device announces them over UPnP; filler model
+  numbers such as "Huawei Device" are dropped.
+- Devices table: new **Brand & model** column ("EPSON L6370 Series"), short
+  brand names instead of company forms ("HUAWEI TECHNOLOGIES CO.,LTD" →
+  "Huawei"), an unnamed device is described ("Samsung phone") instead of
+  repeating its IP, and the columns fit without horizontal scrolling.
+- Monitor: summary line (watched / up / down / average), clearer states
+  (Up, Down, Checking…), device names and icons, a latency chart of the
+  selected host with hover read-out, and **Watch all scanned devices**.
+- **Settings › Language**: English, Español, Português, Français, Deutsch.
+  Tool output and saved reports stay in English.
+
 ## 4.0.1
 
 - Zone transfer works: name servers are read from the `nameserver =`

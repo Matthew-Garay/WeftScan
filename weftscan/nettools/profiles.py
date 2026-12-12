@@ -9,7 +9,7 @@ Each profile answers a different operational question:
 
 * **quick**     - "what is alive right now, and is anything obvious open?"
 * **standard**  - "the services a LAN usually exposes" (top ~100 ports)
-* **full**      - "the whole well-known range" (1-1024)
+* **full**      - "the whole well-known range (1-1024) and common services above it"
 * **iot**       - "where are the cameras, NVRs and smart devices?"
 * **discovery** - "which addresses answer?" (no port scan at all)
 * **custom**    - the operator's own port list
@@ -20,31 +20,31 @@ from __future__ import annotations
 import dataclasses
 from dataclasses import dataclass, field
 
-from ..core.models import ScanRequest
+from ..core.models import STANDARD_PORTS, ScanRequest
 
 #: A handful of ports that identify most hosts on a LAN.
 QUICK_PORTS: tuple[int, ...] = (21, 22, 23, 53, 80, 135, 139, 443, 445, 3389, 8080)
 
-#: The ports most often found open on home and office networks.
-STANDARD_PORTS: tuple[int, ...] = tuple(sorted({
-    7, 9, 13, 21, 22, 23, 25, 26, 37, 53, 79, 80, 81, 88, 106, 110, 111, 113,
-    119, 135, 139, 143, 144, 179, 199, 389, 427, 443, 444, 445, 465, 513, 514,
-    515, 543, 544, 548, 554, 587, 631, 646, 873, 990, 993, 995, 1025, 1026,
-    1027, 1028, 1029, 1110, 1433, 1720, 1723, 1755, 1900, 2000, 2001, 2049,
-    2121, 2717, 3000, 3128, 3306, 3389, 3986, 4899, 5000, 5009, 5051, 5060,
-    5101, 5190, 5357, 5432, 5631, 5666, 5800, 5900, 6000, 6001, 6646, 7070,
-    8000, 8008, 8009, 8080, 8081, 8443, 8888, 9100, 9999, 10000, 32768,
-    49152, 49153, 49154, 49155, 49156, 49157,
-}))
-
 #: Full well-known range.
-FULL_PORTS: tuple[int, ...] = tuple(range(1, 1025))
+WELL_KNOWN_PORTS: tuple[int, ...] = tuple(range(1, 1025))
 
 #: Video, streaming and embedded-web ports used by cameras and NVRs.
 IOT_PORTS: tuple[int, ...] = (
     80, 81, 443, 554, 1883, 5000, 8000, 8080, 8443, 8554, 8883, 8899,
     9530, 34567, 37215, 37777,
 )
+
+#: Services that live above 1024 but are common on a LAN: printers (9100),
+#: databases, Android debugging, iPhone sync, casting and remote desktops.
+HIGH_PORTS: tuple[int, ...] = (
+    1433, 1521, 1883, 2375, 3000, 3306, 3389, 5000, 5001, 5353, 5357, 5432,
+    5555, 5900, 5985, 6379, 7000, 7547, 8000, 8008, 8009, 8080, 8081, 8443,
+    8888, 9000, 9090, 9100, 9200, 27017, 32400, 49152, 62078,
+)
+
+#: The Full profile: every well-known port plus the common services above it.
+FULL_PORTS: tuple[int, ...] = tuple(sorted(
+    set(WELL_KNOWN_PORTS) | set(STANDARD_PORTS) | set(IOT_PORTS) | set(HIGH_PORTS)))
 
 
 @dataclass(frozen=True)
@@ -87,7 +87,7 @@ class ScanProfile:
         if not self.scan_ports:
             return "no port scan"
         if self.ports == FULL_PORTS:
-            return "ports 1-1024"
+            return f"ports 1-1024 + {len(FULL_PORTS) - 1024} common"
         if len(self.ports) <= 8:
             return "ports " + ", ".join(str(p) for p in self.ports)
         return f"{len(self.ports)} ports"
@@ -102,7 +102,7 @@ STANDARD = ScanProfile(
     STANDARD_PORTS, port_timeout=0.5, concurrency=1500,
 )
 FULL = ScanProfile(
-    "full", "Full (1-1024)", "Every well-known port. Slowest, most complete.",
+    "full", "Full", "Ports 1-1024 plus the common services above them.",
     FULL_PORTS, port_timeout=0.5, concurrency=2000,
 )
 IOT = ScanProfile(
@@ -128,6 +128,8 @@ def get_profile(key: str) -> ScanProfile:
     for profile in PROFILES:
         if key in (profile.key, profile.name):
             return profile
+    if key == "Full (1-1024)":               # name saved by versions before 4.1
+        return FULL
     return STANDARD
 
 

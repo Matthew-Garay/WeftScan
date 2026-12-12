@@ -170,6 +170,28 @@ class SilentHostRetry(unittest.TestCase):
         self.assertEqual([p.state for p in device.open_ports], ["open"])
         self.assertEqual(calls, [0.4, 0.8])
 
+    def test_a_full_sweep_retries_the_common_ports_of_a_silent_host(self):
+        # Seen on a real LAN: a dozing Wi-Fi printer answered nothing during a
+        # Full (1-1024) sweep and was listed with no ports while 80, 443, 515
+        # and 631 were open, because large sweeps skipped the retry entirely.
+        scanner = NetworkScanner()
+        second = []
+
+        def probe(ip, number, timeout):
+            if timeout > 0.4:
+                second.append(number)
+                return Port(number, "open" if number == 515 else "filtered")
+            return Port(number, "filtered")
+
+        scanner._probe_port_sync = probe
+        device = Device(ip_address="10.0.0.9")
+        scanner._scan_ports_threaded(
+            [device], ScanRequest("10.0.0.9", ports=tuple(range(1, 1025)), port_timeout=0.4))
+        self.assertIn(515, second)
+        self.assertLess(len(second), 256)
+        self.assertEqual(len(device.open_ports), 1024)
+        self.assertEqual([p.number for p in device.open_ports if p.is_open], [515])
+
     def test_hosts_with_any_answer_are_not_retried(self):
         scanner = NetworkScanner()
         calls = []

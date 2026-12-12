@@ -5,13 +5,39 @@ example ``exp.title.port``) plus parameters, and rendered here. Keeping the
 wording in one table means a phrase is changed in one place, and reports,
 the window and exports always say the same thing.
 
-The application is English-only. ``initialize``/``set_language`` remain as
-no-ops so older call sites keep working.
+English is the source language. Other languages live in
+``locales/<code>.json`` as ``{"English text": "translation"}``; :func:`tr`
+looks a phrase up and falls back to the English text, so a missing entry
+never breaks the window.
 """
 
 from __future__ import annotations
 
+import json
+import logging
+import sys
+from pathlib import Path
+
 DEFAULT_LANGUAGE = "en"
+
+#: Language code -> name shown in Settings › Language (in its own language).
+LANGUAGES: dict[str, str] = {
+    "en": "English", "es": "Español", "pt": "Português", "fr": "Français", "de": "Deutsch",
+}
+
+_language = DEFAULT_LANGUAGE
+_catalog: dict[str, str] = {}
+
+
+def _locales_dir() -> Path:
+    here = Path(__file__).resolve().parent / "locales"
+    bundled = Path(getattr(sys, "_MEIPASS", "")) / "weftscan" / "locales"
+    return here if here.is_dir() or not bundled.is_dir() else bundled
+
+
+def tr(text: str) -> str:
+    """``text`` in the current language (English when no translation exists)."""
+    return _catalog.get(text, text) if text else text
 
 
 #: key -> English text. ``{name}`` placeholders are filled by :func:`t`.
@@ -329,7 +355,7 @@ def t(key: str, **kwargs: object) -> str:
     An unknown key is returned as-is, so a missing entry shows up in the UI
     instead of raising.
     """
-    text = CATALOG.get(key, key)
+    text = tr(CATALOG.get(key, key))
     if not kwargs:
         return text
     try:
@@ -355,13 +381,24 @@ def severity_label(severity: str) -> str:
 
 
 def initialize() -> str:
-    """Kept for compatibility: the application is English-only."""
-    return DEFAULT_LANGUAGE
+    """Kept for compatibility; the window calls :func:`set_language`."""
+    return _language
 
 
-def set_language(_language: str) -> None:
-    """Kept for compatibility: the application is English-only."""
+def set_language(language: str) -> str:
+    """Switch the catalogue; unknown or unreadable languages fall back to English."""
+    global _language, _catalog
+    _language, _catalog = DEFAULT_LANGUAGE, {}
+    if language in LANGUAGES and language != DEFAULT_LANGUAGE:
+        try:
+            data = json.loads((_locales_dir() / f"{language}.json").read_text(encoding="utf-8"))
+            _catalog = {str(k): str(v) for k, v in data.items() if v}
+            _language = language
+        except (OSError, ValueError):
+            logging.getLogger(__name__).warning("Could not load language %s", language,
+                                                exc_info=True)
+    return _language
 
 
 def get_language() -> str:
-    return DEFAULT_LANGUAGE
+    return _language

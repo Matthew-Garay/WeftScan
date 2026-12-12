@@ -43,6 +43,7 @@ from .discovery import MDNS_SERVICES, DeviceInfo, LanDiscovery
 from .hostnames import resolve_many
 from .models import (
     KNOWN_SERVICES,
+    STANDARD_PORTS,
     Device,
     Port,
     ScanRequest,
@@ -110,9 +111,9 @@ FAST_LIVENESS_PORTS: tuple[int, ...] = (445, 135, 3389, 22)
 #: dead or filtered and belongs in the full sweep anyway.
 FAST_LIVENESS_TIMEOUT = 0.15
 
-#: Hosts that answered no probe at all get a second, slower pass, but only
-#: for port lists up to this size: a Full sweep of firewalled hosts would
-#: otherwise double its slowest part.
+#: Hosts that answered no probe at all get a second, slower pass over the
+#: whole list up to this size. Larger sweeps retry only STANDARD_PORTS, so a
+#: Full sweep of firewalled hosts does not double its slowest part.
 RETRY_MAX_PORTS = 256
 
 
@@ -802,15 +803,20 @@ class NetworkScanner:
         while 53 and 80 were open. Retrying only those hosts, with double the
         timeout, recovers them at the cost of one extra wave.
         """
-        if self.is_stopping or len(request.ports) > RETRY_MAX_PORTS:
+        if self.is_stopping:
             return
+        ports = tuple(request.ports)
+        if len(ports) > RETRY_MAX_PORTS:
+            # shortcut: rare ports of a host that dozed through a large sweep stay unseen; rescan it to catch them
+            common = set(STANDARD_PORTS)
+            ports = tuple(p for p in ports if p in common)
         silent = [d for d in devices
                   if results[d.ip_address]
                   and all(p.state == "filtered" for p in results[d.ip_address])]
-        if not silent:
+        if not silent or not ports:
             return
         timeout = min(request.port_timeout * 2, 2.0)
-        pairs = [(d, port) for d in silent for port in request.ports]
+        pairs = [(d, port) for d in silent for port in ports]
 
         def probe(pair: tuple[Device, int]) -> tuple[str, Port]:
             device, port_number = pair
@@ -825,7 +831,9 @@ class NetworkScanner:
             retried: dict[str, list[Port]] = {d.ip_address: [] for d in silent}
             for ip, port in pool.map(probe, pairs):
                 retried[ip].append(port)
-        results.update(retried)
+        retried_numbers = set(ports)
+        for ip, fresh in retried.items():
+            results[ip] = [p for p in results[ip] if p.number not in retried_numbers] + fresh
 
     async def _tcp_ping(self, ip: str, port: int, timeout: float) -> float | None:
         """Latency in milliseconds if the port accepts a connection."""
@@ -1032,5 +1040,11 @@ def apply_announcement(device: Device, info: DeviceInfo) -> None:
         device.details["UPnP device"] = ", ".join(kinds)
     if info.server:
         device.details["UPnP server"] = info.server
+    for label, value in (("Model description", info.model_description),
+                         ("Serial number", info.serial_number),
+                         ("Firmware", info.firmware),
+                         ("Admin page", info.admin_url or info.txt.get("adminurl", ""))):
+        if value:
+            device.details[label] = value
     if info.mdns_host and info.mdns_host.lower() != (device.hostname or "").lower():
         device.details.setdefault("mDNS name", info.mdns_host + ".local")

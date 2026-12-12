@@ -7,7 +7,7 @@ a = Analysis(
     ['weftscan/launcher.py'],
     pathex=['.'],
     binaries=[],
-    datas=[('weftscan/assets', 'weftscan/assets')],
+    datas=[('weftscan/assets', 'weftscan/assets'), ('weftscan/locales', 'weftscan/locales')],
     hiddenimports=['weftscan', 'weftscan.interface.ui', 'weftscan.interface.theme', 'weftscan.interface.widgets', 'weftscan.interface.tools_tab', 'weftscan.interface.monitor_tab', 'weftscan.interface.settings', 'weftscan.core.network', 'weftscan.core.discovery', 'weftscan.core.devicetype', 'weftscan.core.models', 'weftscan.core.utils', 'weftscan.core.identify', 'weftscan.core.hostnames', 'weftscan.core.ping', 'weftscan.analysis.audit', 'weftscan.analysis.exposure', 'weftscan.analysis.report', 'weftscan.nettools.tools', 'weftscan.nettools.monitor', 'weftscan.nettools.profiles', 'weftscan.actions.exporter', 'weftscan.actions.menu', 'weftscan.actions.wol', 'weftscan.i18n', 'weftscan.cli'],
     hookspath=[],
     hooksconfig={},

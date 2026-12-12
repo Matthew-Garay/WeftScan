@@ -2,7 +2,8 @@
 
 Windows desktop app that scans the local network: discovers devices, checks
 open ports, identifies model and operating system, scores security exposure,
-and bundles network diagnostics and a host monitor. The whole UI is English.
+and bundles network diagnostics and a host monitor. The UI is written in English
+and translated at display time (Settings › Language).
 
 Production dependencies: `scapy`, `psutil`, `mac-vendor-lookup`. The GUI is
 Tkinter/ttk from the standard library.
@@ -20,7 +21,7 @@ weftscan/
   actions/     exporter (CSV/JSON), menu (web/RDP/WoL), wol
   nettools/    tools (diagnostics), monitor, profiles (scan profiles + parse_ports)
   interface/   ui, widgets, tools_tab, monitor_tab, settings, theme
-  i18n.py      text catalogue; the app forces English
+  i18n.py      text catalogue and tr(); locales/<code>.json hold the translations
   main.py / launcher.py / assets/
 tests/         regression tests, standard library only
 ```
@@ -45,7 +46,14 @@ Each layer imports only from the layers above it in this list:
   another `tkinter.Misc` internal on the window: `self._options` once broke
   the clipboard.
 - Tools return a `ToolResult` and never raise.
-- User-visible text is English.
+- User-visible text is written in English and wrapped in `tr()` (from `..i18n`),
+  with values passed through `.format()` so translators can move them:
+  `tr("Rescan {0} devices").format(count)`, never an f-string inside `tr()`.
+  Data shown in the UI (column headings, tool names, categories) goes through
+  `tr()` where it is drawn, not where it is defined, because those values are
+  also used as keys. A new phrase falls back to English until it is added to
+  every `locales/*.json`; `tests/test_i18n.py` checks placeholders survive.
+  Combobox values (profiles, adapters, auto-rescan) are keys and stay English.
 
 ## Tests
 

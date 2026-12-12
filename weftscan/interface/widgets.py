@@ -17,31 +17,39 @@ from __future__ import annotations
 
 import ipaddress
 import textwrap
+import re
 import tkinter as tk
 from tkinter import font as tkfont
 from tkinter import ttk
 from typing import Callable, NamedTuple
 
 from .. import i18n
+from ..i18n import tr
 from ..core.devicetype import category_name
 from ..core.models import KNOWN_SERVICES, Device
 from . import theme
 
 #: Columns of the results grid: (heading, width, anchor)
 TREE_COLUMNS: tuple[tuple[str, int, str], ...] = (
-    ("Name", 200, "w"),
-    ("IP address", 112, "w"),
-    ("Type", 118, "w"),
-    ("Manufacturer", 190, "w"),
-    ("MAC address", 128, "w"),
+    ("Name", 180, "w"),
+    ("IP address", 108, "w"),
+    ("Type", 104, "w"),
+    ("Brand & model", 210, "w"),
     ("Open ports", 180, "w"),
-    ("Risk", 72, "w"),
+    ("Risk", 62, "w"),
+    ("MAC address", 132, "w"),
 )
 COL_NAME = 0
 COL_IP = 1
 COL_TYPE = 2
-COL_PORTS = 5
-COL_RISK = 6
+COL_PORTS = 4
+COL_RISK = 5
+
+#: Company-form words dropped from a MAC vendor to get the brand people know.
+_VENDOR_NOISE = re.compile(
+    r"[,.]?\s*\b(co|corp|corporation|inc|incorporated|ltd|limited|llc|gmbh|ag|s\.?a|"
+    r"pte|plc|technologies|technology|electronics|international|holdings|"
+    r"communications?|systems?|networks?|company)\b\.?\s*$", re.IGNORECASE)
 
 MONO_FONT = theme.MONO_FONT
 
@@ -63,11 +71,11 @@ def open_ports(device: Device) -> list:
 
 def risk_label(score: int) -> str:
     if score >= 70:
-        return "High"
+        return tr("High")
     if score >= 40:
-        return "Medium"
+        return tr("Medium")
     if score > 0:
-        return "Low"
+        return tr("Low")
     return ""
 
 
@@ -78,7 +86,7 @@ def device_key(device: Device) -> str:
 
 def device_type_text(device: Device) -> str:
     if device.category:
-        return category_name(device.category)
+        return tr(category_name(device.category))
     return i18n.device_type_label(device.device_type) if device.device_type else ""
 
 
@@ -86,28 +94,55 @@ def manufacturer_text(device: Device) -> str:
     if device.vendor:
         return device.vendor
     if device.details.get("MAC address type", "").startswith("Randomized"):
-        return "Private MAC address"
+        return tr("Private MAC address")
     return device.model or ""
 
 
-def announced_model(device: Device) -> str:
-    """The model a device announced itself as (UPnP/mDNS), if any."""
-    if device.details.get("UPnP device") or device.details.get("Announced services"):
-        return device.model
-    return ""
+def brand(vendor: str) -> str:
+    """Short brand of a MAC vendor: "HUAWEI TECHNOLOGIES CO.,LTD" -> "Huawei"."""
+    short = (vendor or "").strip()
+    while (trimmed := _VENDOR_NOISE.sub("", short).strip(" ,.-")) not in (short, ""):
+        short = trimmed
+    return short.title() if short.isupper() and len(short) > 3 else short
+
+
+def brand_model_text(device: Device) -> str:
+    """Brand plus exact model, without saying the brand twice."""
+    maker = brand(manufacturer_text(device)) if device.vendor else manufacturer_text(device)
+    model = (device.model or "").strip()
+    if not model or model == manufacturer_text(device):
+        return maker
+    if not maker or any(word.lower() in model.lower() for word in maker.split()):
+        return model
+    return f"{maker} {model}"
+
+
+def display_name(device: Device, alias: str = "") -> str:
+    """Name for the first column; never just a copy of the IP column."""
+    if alias or device.hostname:
+        return alias or device.hostname
+    kind = device_type_text(device)
+    maker = brand(device.vendor) if device.vendor else ""
+    if kind and maker:
+        # Translators may reorder ("{1} {0}" gives "Impresora Epson"); only English
+        # lower-cases the noun ("Epson printer"), German keeps "Epson Drucker".
+        noun = kind.lower() if i18n.get_language() == "en" else kind
+        name = tr("{0} {1}").format(maker, noun)
+        return name[:1].upper() + name[1:]
+    return kind or device.ip_address
 
 
 def device_row(device: Device, alias: str = "") -> tuple[str, ...]:
     """Cell values of a device row, in :data:`TREE_COLUMNS` order."""
     ports = device.ports_compact()
     return (
-        alias or device.hostname or announced_model(device) or device.ip_address,
+        display_name(device, alias),
         device.ip_address,
         device_type_text(device),
-        manufacturer_text(device),
-        device.mac_address or "",
+        brand_model_text(device),
         "" if ports == "-" else ports,
         risk_label(device.risk_score),
+        device.mac_address or "",
     )
 
 
@@ -212,7 +247,7 @@ class ViewStack:
         item.pack(fill="x", padx=(0, theme.px(8)), pady=1)
         marker = tk.Frame(item, background=pal.chrome, width=theme.px(3))
         marker.pack(side="left", fill="y")
-        label = tk.Label(item, text=f"  {name}", anchor="w", background=pal.chrome,
+        label = tk.Label(item, text=f"  {tr(name)}", anchor="w", background=pal.chrome,
                          foreground=pal.ink_2, font=theme.BODY_FONT,
                          image=self._icons.ui(icon) if icon else "", compound="left",
                          padx=theme.px(10), pady=theme.px(7))
@@ -311,7 +346,7 @@ class AddressMap(tk.Canvas):
     @classmethod
     def caption(cls, target: str = "") -> str:
         """Help line shown under the weave."""
-        return cls.CAPTION.format(of=f" of {target}" if target else "")
+        return tr(cls.CAPTION).format(of=tr(" of {0}").format(target) if target else "")
 
     @property
     def visible(self) -> bool:
@@ -475,7 +510,7 @@ class DeviceTree(ttk.Frame):
         self._tree.heading("#0", text="", anchor="w")
         self._tree.column("#0", width=theme.px(52), minwidth=theme.px(44), stretch=False)
         for i, (label, width, anchor) in enumerate(TREE_COLUMNS):
-            self._tree.heading(cols[i], text=label, anchor="w",
+            self._tree.heading(cols[i], text=tr(label), anchor="w",
                                command=lambda k=i: self.sort_by(k))
             self._tree.column(cols[i], width=theme.px(width), minwidth=theme.px(40),
                               anchor=anchor, stretch=i in (COL_NAME, COL_PORTS))
@@ -584,7 +619,7 @@ class DeviceTree(ttk.Frame):
             if child.startswith("share:"):
                 self._tree.delete(child)
         for name, kind, comment in shares:
-            values = (f"\\\\{ip}\\{name}", "", "Shared folder" if kind.lower().startswith(
+            values = (f"\\\\{ip}\\{name}", "", tr("Shared folder") if kind.lower().startswith(
                 ("disk", "disco")) else kind, comment, "", "", "")
             self._tree.insert(iid, "end", iid=f"share:{ip}:{name}", text="",
                               image=self._icons.folder, values=values, tags=("share",))
@@ -646,7 +681,7 @@ class DeviceTree(ttk.Frame):
             return
         message = self._empty_text
         if self._devices and (self._filter or self._only_open):
-            message = "No devices match the current search or filter."
+            message = tr("No devices match the current search or filter.")
         self._empty.configure(text=message)
         self._empty.place(relx=0.5, rely=0.4, anchor="center")
 
@@ -681,9 +716,9 @@ class DeviceTree(ttk.Frame):
             return
         self._tree.delete(*services)
         for index, port in enumerate(ports):
-            name = port.service or KNOWN_SERVICES.get(port.number, "Unknown service")
+            name = port.service or KNOWN_SERVICES.get(port.number, tr("Unknown service"))
             detail = port.version or port.banner or ""
-            values = (name, f"{port.number}/tcp", "Service", detail[:90], "", "", "")
+            values = (name, f"{port.number}/tcp", tr("Service"), detail[:90], "", "", "")
             self._tree.insert(iid, index, iid=f"svc:{device.ip_address}:{port.number}",
                               text="", image=self._icons.service, values=values,
                               tags=("child",))
@@ -721,7 +756,7 @@ class DeviceTree(ttk.Frame):
             self._sort_col, self._sort_reverse = idx, False
         for i, (label, *_rest) in enumerate(TREE_COLUMNS):
             arrow = (" ▾" if self._sort_reverse else " ▴") if i == idx else ""
-            self._tree.heading(f"c{i}", text=label + arrow)
+            self._tree.heading(f"c{i}", text=tr(label) + arrow)
         self._rebuild()
 
     def _on_select_event(self, _event) -> None:
@@ -801,7 +836,7 @@ class DetailsPanel(ttk.Frame):
         self._buttons.grid(row=1, column=0, sticky="w", pady=(theme.px(10), theme.px(8)))
         self._action_buttons: list[ttk.Button] = []
         for label, key in (("Open", "open"), ("Rename", "rename"), ("Rescan", "rescan")):
-            button = ttk.Button(self._buttons, text=label, style="Small.TButton",
+            button = ttk.Button(self._buttons, text=tr(label), style="Small.TButton",
                                 command=lambda k=key: self._actions.get(k, lambda: None)())
             button.pack(side="left", padx=(0, theme.px(6)))
             self._action_buttons.append(button)
@@ -837,12 +872,13 @@ class DetailsPanel(ttk.Frame):
         return ""
 
     def _group(self, title: str) -> str:
-        return self._grid.insert("", "end", text=title, values=("",), open=True,
+        return self._grid.insert("", "end", text=tr(title), values=("",), open=True,
                                  tags=("group",))
 
     def _row(self, parent: str, prop: str, value: str, tag: str = "prop") -> str:
-        lines = textwrap.wrap(str(value), self.WRAP) or [""]
-        row = self._grid.insert(parent, "end", text=prop, values=(lines[0],), tags=(tag,))
+        # Data such as host names has no catalogue entry and passes through unchanged.
+        lines = textwrap.wrap(tr(str(value)), self.WRAP) or [""]
+        row = self._grid.insert(parent, "end", text=tr(prop), values=(lines[0],), tags=(tag,))
         for extra in lines[1:]:
             self._grid.insert(parent, "end", text="", values=(extra,), tags=(tag,))
         return row
@@ -855,17 +891,17 @@ class DetailsPanel(ttk.Frame):
             button.configure(state=state)
         if dev is None:
             self._icon.configure(image=self._icons.header("unknown"))
-            self._title.configure(text="No device selected")
-            self._subtitle.configure(text="Select a device to see its details.")
+            self._title.configure(text=tr("No device selected"))
+            self._subtitle.configure(text=tr("Select a device to see its details."))
             return
 
         name = self._label_info.get("name") or dev.hostname or dev.ip_address
         self._icon.configure(image=self._icons.header(dev.category))
         self._title.configure(text=name)
-        subtitle = [device_type_text(dev) or "Unknown device", dev.ip_address]
+        subtitle = [device_type_text(dev) or tr("Unknown device"), dev.ip_address]
         self._subtitle.configure(text=",  ".join(part for part in subtitle if part))
 
-        general = self._group("Device")
+        general = self._group(tr("Device"))
         if self._label_info.get("name") and dev.hostname:
             self._row(general, "Host name", dev.hostname)
         for prop, value in (
@@ -888,22 +924,23 @@ class DetailsPanel(ttk.Frame):
 
         announced = {k: v for k, v in dev.details.items() if k != "Role"}
         if announced:
-            group = self._group("Announced by the device")
+            group = self._group(tr("Announced by the device"))
             for prop, value in announced.items():
                 self._row(group, prop, value)
 
         ports = open_ports(dev)
-        services = self._group(f"Services ({len(ports)})")
+        services = self._group(tr("Services ({0})").format(len(ports)))
         if not ports:
             self._row(services, "", "No open ports found", "muted")
         for port in ports:
-            name = port.service or KNOWN_SERVICES.get(port.number, "Unknown service")
+            name = port.service or KNOWN_SERVICES.get(port.number, tr("Unknown service"))
             detail = port.version or port.banner[:80]
             self._row(services, f"{port.number}/tcp", f"{name}  {detail}".strip())
 
         risk = risk_label(dev.risk_score)
-        security = self._group("Security")
-        self._row(security, "Risk", f"{risk} ({dev.risk_score} of 100)" if risk else "None found",
+        security = self._group(tr("Security"))
+        self._row(security, "Risk", tr("{0} ({1} of 100)").format(risk, dev.risk_score)
+                  if risk else "None found",
                   "prop" if risk else "muted")
         if not dev.findings:
             self._row(security, "", "No findings", "muted")

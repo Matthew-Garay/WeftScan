@@ -17,6 +17,7 @@ from datetime import datetime
 from tkinter import filedialog, ttk
 from typing import Callable
 
+from ..i18n import tr
 from ..core.models import ToolResult
 from ..nettools import tools
 from ..nettools.profiles import parse_ports
@@ -164,11 +165,11 @@ class ToolsTab(ttk.Frame):
             parent, show="tree", selectmode="browse"))
         self._list.column("#0", width=theme.px(180))
         for category in dict.fromkeys(tool.category for tool in TOOLS):
-            group = self._list.insert("", "end", text=category, open=True,
+            group = self._list.insert("", "end", text=tr(category), open=True,
                                       tags=("group",))
             for tool in TOOLS:
                 if tool.category == category:
-                    self._list.insert(group, "end", iid=f"tool:{tool.name}", text=tool.name)
+                    self._list.insert(group, "end", iid=f"tool:{tool.name}", text=tr(tool.name))
         self._list.tag_configure("group", font=theme.UI_FONT_BOLD)
         self._list.bind("<<TreeviewSelect>>", self._on_list_select)
         paned.add(left, weight=0)
@@ -192,9 +193,9 @@ class ToolsTab(ttk.Frame):
 
         bar = ttk.Frame(main)
         bar.grid(row=4, column=0, sticky="ew", pady=(6, 0))
-        ttk.Button(bar, text="Copy", command=self._copy).pack(side="left")
-        ttk.Button(bar, text="Save…", command=self._save).pack(side="left", padx=4)
-        ttk.Button(bar, text="Clear", command=self.clear).pack(side="left")
+        ttk.Button(bar, text=tr("Copy"), command=self._copy).pack(side="left")
+        ttk.Button(bar, text=tr("Save…"), command=self._save).pack(side="left", padx=4)
+        ttk.Button(bar, text=tr("Clear"), command=self.clear).pack(side="left")
         self._state_label = ttk.Label(bar, style="Muted.TLabel")
         self._state_label.pack(side="right")
 
@@ -213,15 +214,15 @@ class ToolsTab(ttk.Frame):
         if self._list.selection() != (iid,):
             self._list.selection_set(iid)
             self._list.see(iid)
-        self._title.configure(text=tool.name)
-        self._description.configure(text=tool.description)
+        self._title.configure(text=tr(tool.name))
+        self._description.configure(text=tr(tool.description))
 
         for child in self._form.winfo_children():
             child.destroy()
         self._inputs.clear()
         column = 0
         for spec in tool.fields:
-            ttk.Label(self._form, text=spec.label + ":").grid(
+            ttk.Label(self._form, text=tr(spec.label) + ":").grid(
                 row=0, column=column, padx=(0 if column == 0 else 10, 4))
             preset = (values or {}).get(spec.key, spec.default)
             if spec.choices:
@@ -236,13 +237,13 @@ class ToolsTab(ttk.Frame):
             widget.grid(row=0, column=column + 1)
             self._inputs[spec.key] = widget
             column += 2
-        self._run_btn = ttk.Button(self._form, text="Run", command=self.run,
+        self._run_btn = ttk.Button(self._form, text=tr("Run"), command=self.run,
                                   style="Accent.TButton")
         self._run_btn.grid(row=0, column=column, padx=(12, 0))
         if self._running:
             self._run_btn.state(["disabled"])
         if tool.fields and tool.fields[0].placeholder:
-            hint = ttk.Label(self._form, text=f"e.g. {tool.fields[0].placeholder}",
+            hint = ttk.Label(self._form, text=tr("e.g. {0}").format(tool.fields[0].placeholder),
                              style="Muted.TLabel")
             hint.grid(row=1, column=1, sticky="w")
         first = next(iter(self._inputs.values()), None)
@@ -267,8 +268,8 @@ class ToolsTab(ttk.Frame):
                 return
         self._running = True
         self._run_btn.state(["disabled"])
-        self._state_label.configure(text=f"Running {tool.name}…")
-        self._on_status(f"Running {tool.name}…")
+        self._state_label.configure(text=tr("Running {0}…").format(tr(tool.name)))
+        self._on_status(tr("Running {0}…").format(tr(tool.name)))
         summary = "  ".join(v for v in values.values() if v)
         self._write(f"[{datetime.now():%H:%M:%S}] {tool.name}"
                     f"{'  ' + summary if summary else ''}\n")
@@ -314,8 +315,8 @@ class ToolsTab(ttk.Frame):
         if not result.ok or result.error:
             self._write(f"Error: {result.error or 'the tool reported a failure'}\n")
         self._write(f"Completed in {elapsed:.1f} s\n\n")
-        self._state_label.configure(text=f"{tool.name}: completed in {elapsed:.1f} s")
-        self._on_status(f"{tool.name} completed in {elapsed:.1f} s")
+        self._state_label.configure(text=tr("{0}: completed in {1:.1f} s").format(tr(tool.name), elapsed))
+        self._on_status(tr("{0} completed in {1:.1f} s").format(tr(tool.name), elapsed))
 
     # -- console ------------------------------------------------------------- #
     def _write(self, text: str) -> None:
@@ -335,15 +336,15 @@ class ToolsTab(ttk.Frame):
     def _copy(self) -> None:
         self.clipboard_clear()
         self.clipboard_append(self.console_text())
-        self._state_label.configure(text="Output copied to the clipboard")
+        self._state_label.configure(text=tr("Output copied to the clipboard"))
 
     def _save(self) -> None:
         text = self.console_text()
         if not text:
-            self._state_label.configure(text="Nothing to save yet")
+            self._state_label.configure(text=tr("Nothing to save yet"))
             return
         path = filedialog.asksaveasfilename(
-            title="Save tool output", defaultextension=".txt",
+            title=tr("Save tool output"), defaultextension=".txt",
             filetypes=[("Text", "*.txt"), ("Log", "*.log")],
             initialfile=f"weftscan_tools_{datetime.now():%Y%m%d_%H%M}",
         )
@@ -353,9 +354,9 @@ class ToolsTab(ttk.Frame):
             with open(path, "w", encoding="utf-8") as handle:
                 handle.write(text + "\n")
         except OSError as exc:
-            self._state_label.configure(text=f"Could not save: {exc}")
+            self._state_label.configure(text=tr("Could not save: {0}").format(exc))
             return
-        self._state_label.configure(text=f"Saved to {path}")
+        self._state_label.configure(text=tr("Saved to {0}").format(path))
 
     @property
     def running(self) -> bool:

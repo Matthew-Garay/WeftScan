@@ -39,7 +39,9 @@ This guide helps you install and run WeftScan locally.
    (for example `192.168.1.0/24`). You can also pick an adapter or type
    any range: `10.0.0.1-50`, `192.168.1.10`, or several separated by commas.
 2. Choose a profile. *Standard* is a good default; *Full* checks ports
-   1-1024; *Ping sweep only* just lists the live hosts.
+   1-1024 plus common services above them (9100, 8080...); *Ping sweep only*
+   just lists the live hosts. The interface language is under
+   *Settings › Language*.
 3. Press **Scan** (F5). Click a device to see its details, right-click it for
    actions.
 

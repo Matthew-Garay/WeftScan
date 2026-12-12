@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 from ..core.utils import is_elevated
+from ..i18n import tr
 
 #: Ports tried, in order, when a watched host has no explicit port.
 FALLBACK_PORTS: tuple[int, ...] = (80, 443, 445, 22, 3389, 8080)
@@ -187,6 +188,7 @@ class WatchedHost:
             "ip": self.ip, "label": self.label, "port": self.port,
             "status": self.status, "latency": self.last_latency,
             "avg": self.avg_latency, "uptime": self.uptime,
+            "min": self.min_latency, "max": self.max_latency,
             "losses": self.losses, "checks": self.checks,
             "last_change": self.last_change, "since": self.started,
             "history": list(self.history),
@@ -242,8 +244,8 @@ class Monitor:
 
         self._emit(MonitorEvent(
             "added", ip, host.display,
-            f"{host.display} added to monitoring "
-            f"(every {interval:g}s, timeout {timeout:g}s)",
+            tr("{0} added to monitoring (every {1:g}s, timeout {2:g}s)").format(
+                host.display, interval, timeout),
         ))
         if self._thread and not self._stop_event.is_set():
             self._loop_soon(self._poll_forever(host))
@@ -255,7 +257,7 @@ class Monitor:
             host = self._hosts.pop(ip, None)
         if host is not None:
             self._emit(MonitorEvent(
-                "removed", ip, host.display, f"{host.display} removed from monitoring",
+                "removed", ip, host.display, tr("{0} removed from monitoring").format(host.display),
                 "warn",
             ))
 
@@ -265,7 +267,8 @@ class Monitor:
             self._hosts.clear()
         for host in hosts:
             self._emit(MonitorEvent(
-                "removed", host.ip, host.display, f"{host.display} removed", "warn"))
+                "removed", host.ip, host.display, tr("{0} removed").format(host.display),
+                "warn"))
 
     def snapshot(self) -> list[dict]:
         """Current state of every pinned host, safe to read from the UI."""
@@ -417,21 +420,20 @@ class Monitor:
         if host.status == STATUS_DOWN:
             self._emit(MonitorEvent(
                 "down", host.ip, host.display,
-                f"{host.display} stopped responding "
-                f"({host.failures} consecutive failures)",
+                tr("{0} stopped responding ({1} consecutive failures)").format(
+                    host.display, host.failures),
                 "alert",
             ))
         elif previous == STATUS_DOWN:
             self._emit(MonitorEvent(
                 "recovered", host.ip, host.display,
-                f"{host.display} is back online "
-                f"({host.last_latency:.0f} ms)",
+                tr("{0} is back online ({1:.0f} ms)").format(host.display, host.last_latency),
                 "ok",
             ))
         else:
             self._emit(MonitorEvent(
                 "up", host.ip, host.display,
-                f"{host.display} answered ({host.last_latency:.0f} ms)",
+                tr("{0} answered ({1:.0f} ms)").format(host.display, host.last_latency),
                 "ok",
             ))
 
