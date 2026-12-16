@@ -1,5 +1,16 @@
 # Changelog
 
+## 4.1.5
+
+- **Remote shut down / restart work.** The target was sent to `shutdown /m`
+  with a single backslash (`\192.168.1.5`), which Windows rejects; it is now
+  `\\192.168.1.5`.
+- The window no longer freezes while `shutdown.exe` waits (up to 30 s) for a
+  silent host: the command runs in the background, the power commands for
+  that device are disabled meanwhile, and the result appears when it ends.
+- `shutdown.exe` output in the console code page (accents on a Spanish
+  Windows) no longer raises.
+
 ## 4.1.4
 
 - New logo: a **W** drawn as a network path, white links and round nodes

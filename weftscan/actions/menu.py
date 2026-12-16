@@ -4,7 +4,11 @@ from __future__ import annotations
 
 import subprocess
 import sys
+import threading
 import webbrowser
+from typing import Callable
+
+from ..core.ping import console_encoding
 
 #: Ports where opening a browser makes sense.
 WEB_PORTS = (80, 443, 8000, 8080, 8443, 5000)
@@ -96,17 +100,36 @@ def remote_power(ip: str, action: str, delay: int = 30,
         return False, "Remote shutdown uses shutdown.exe and is only available on Windows"
     if action not in POWER_ACTIONS:
         return False, f"Unknown action: {action}"
-    command = ["shutdown", *POWER_ACTIONS[action], "/m", f"\\{ip}"]
+    command = ["shutdown", *POWER_ACTIONS[action], "/m", f"\\\\{ip}"]   # /m wants \\host
     if action != "abort":
         command += ["/t", str(max(0, int(delay))), "/c", message[:500], "/d", "p:0:0"]
     try:
+        # The console answers in its OEM code page; strict decoding raised on accents.
         completed = subprocess.run(command, capture_output=True, text=True, timeout=30,
+                                   encoding=console_encoding(), errors="replace",
                                    creationflags=_NO_WINDOW)
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        return False, str(exc)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return False, str(exc) or type(exc).__name__
     output = (completed.stderr or completed.stdout or "").strip()
     if completed.returncode != 0:
         return False, output or f"shutdown.exe failed with code {completed.returncode}"
     verb = {"shutdown": "Shutdown", "restart": "Restart", "abort": "Cancel"}[action]
     when = "" if action == "abort" else f" in {delay} s"
     return True, f"{verb} sent to {ip}{when}"
+
+
+def remote_power_async(ip: str, action: str,
+                       on_complete: Callable[[tuple[bool, str]], None],
+                       **options) -> threading.Thread:
+    """
+    Run :func:`remote_power` on a worker thread, then ``on_complete(result)``.
+
+    ``shutdown.exe`` can take its full 30 s timeout against a host that does
+    not answer. The callback runs on the worker thread: a window must hand the
+    result back to its own thread before touching any widget.
+    """
+    thread = threading.Thread(
+        target=lambda: on_complete(remote_power(ip, action, **options)),
+        name=f"power-{ip}", daemon=True)
+    thread.start()
+    return thread

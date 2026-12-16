@@ -52,7 +52,7 @@ from ..actions.menu import (
     open_ftp,
     open_remote_desktop,
     open_web,
-    remote_power,
+    remote_power_async,
     wake_device,
 )
 from ..analysis.exposure import exposure_findings, exposure_score
@@ -177,6 +177,8 @@ class ScannerApp(tk.Tk):
         self._auto_run = False
         #: Shared-folder lookups already done (or running) per IP.
         self._shares_requested: set[str] = set()
+        #: IPs with a shut down / restart / cancel still waiting for shutdown.exe.
+        self._power_busy: set[str] = set()
         #: Range detected from this computer's own network, and whether the
         #: range box still shows it (typing a range turns auto mode off).
         self._detected_range = ""
@@ -458,14 +460,16 @@ class ScannerApp(tk.Tk):
 
         m_power = tk.Menu(menu, tearoff=0)
         windows = sys.platform == "win32" and bool(ports & WINDOWS_PORTS)
+        # One command at a time per host: the next waits for shutdown.exe's answer.
+        power_ok = windows and ip not in self._power_busy
         m_power.add_command(label=tr("Wake-on-LAN"), state=state(bool(dev.mac_address)),
                             command=lambda: self._wake(ip))
         m_power.add_separator()
-        m_power.add_command(label=tr("Shut down…"), state=state(windows),
+        m_power.add_command(label=tr("Shut down…"), state=state(power_ok),
                             command=lambda: self._power(ip, "shutdown"))
-        m_power.add_command(label=tr("Restart…"), state=state(windows),
+        m_power.add_command(label=tr("Restart…"), state=state(power_ok),
                             command=lambda: self._power(ip, "restart"))
-        m_power.add_command(label=tr("Cancel shutdown"), state=state(windows),
+        m_power.add_command(label=tr("Cancel shutdown"), state=state(power_ok),
                             command=lambda: self._power(ip, "abort"))
         menu.add_cascade(label=tr("Power"), menu=m_power)
         menu.add_separator()
@@ -1467,6 +1471,8 @@ class ScannerApp(tk.Tk):
             messagebox.showerror(tr("Wake-on-LAN"), message, parent=self)
 
     def _power(self, ip: str, action: str) -> None:
+        if ip in self._power_busy:
+            return
         dev = self._devices.get(ip)
         name = (self._label_for(dev).get("name") or dev.hostname) if dev else ""
         target = f"{name} ({ip})" if name else ip
@@ -1479,10 +1485,20 @@ class ScannerApp(tk.Tk):
                         "rights on it. Its user sees a warning and can be told to "
                         "save their work."), icon="warning", parent=self):
                 return
-        ok, message = remote_power(ip, action)
+        self._power_busy.add(ip)
+        self._set_status(tr("Sending the command to {0}…").format(target))
+        # shutdown.exe may wait 30 s for a silent host: run it off the UI thread
+        # and hand the result back through the queue the window already drains.
+        remote_power_async(ip, action, lambda result: self._call_soon(
+            lambda: self._power_done(ip, result)))
+
+    def _power_done(self, ip: str, result: tuple[bool, str]) -> None:
+        self._power_busy.discard(ip)
+        ok, message = result
         if ok:
             self._set_status(message)
         else:
+            self._set_status(tr("The command to {0} failed").format(ip))
             messagebox.showerror(APP_NAME, message, parent=self)
 
     def _copy(self, text: str) -> None:
