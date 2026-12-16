@@ -484,15 +484,19 @@ def _read_route_table() -> list[tuple[str, str]]:
             ).stdout
         except (OSError, subprocess.SubprocessError):
             return []
-        rows: list[tuple[str, str]] = []
+        ranked: list[tuple[int, str, str]] = []
         for line in output.splitlines():
             fields = line.split()
             # Network Destination, Netmask, Gateway, Interface, Metric.
             if len(fields) >= 4 and fields[0] == "0.0.0.0" and fields[1] == "0.0.0.0":
                 gateway, source = fields[2], fields[3]
                 if gateway != "0.0.0.0" and _is_ipv4(gateway) and _is_ipv4(source):
-                    rows.append((gateway, source))
-        return rows
+                    metric = int(fields[4]) if len(fields) > 4 and fields[4].isdigit() else 0
+                    ranked.append((metric, gateway, source))
+        # Windows routes through the lowest metric, not the first line: a VPN
+        # such as Radmin lists its default route first with metric 9000+.
+        ranked.sort(key=lambda route: route[0])   # stable: ties keep Windows' order
+        return [(gateway, source) for _metric, gateway, source in ranked]
 
     if sys.platform.startswith("linux"):
         try:

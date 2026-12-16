@@ -204,3 +204,46 @@ class AbsorbArpAfterProbe(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class DefaultRoute(unittest.TestCase):
+    """
+    Seen on a real PC with Radmin VPN: its default route is listed first but
+    has metric 9257, the Wi-Fi one metric 50. Windows uses the Wi-Fi route;
+    WeftScan took the first line and suggested 26.0.0.0/17 instead of the LAN.
+    """
+
+    ROUTE_PRINT = (
+        "IPv4 Route Table\n"
+        "Active Routes:\n"
+        "Network Destination        Netmask          Gateway       Interface  Metric\n"
+        "          0.0.0.0          0.0.0.0         26.0.0.1   26.244.196.159   9257\n"
+        "          0.0.0.0          0.0.0.0    192.168.1.254     192.168.1.74     50\n"
+        "          0.0.0.0          0.0.0.0    192.168.1.254     192.168.1.80    100\n"
+    )
+
+    def test_the_lowest_metric_route_comes_first(self):
+        from unittest import mock
+
+        from weftscan.core import utils
+        completed = mock.Mock(stdout=self.ROUTE_PRINT)
+        with mock.patch.object(utils.sys, "platform", "win32"), \
+                mock.patch.object(utils.subprocess, "run", return_value=completed):
+            routes = utils._read_route_table()
+        self.assertEqual(routes[0], ("192.168.1.254", "192.168.1.74"))
+        self.assertEqual(routes[-1], ("26.0.0.1", "26.244.196.159"))
+
+
+class PortBatches(unittest.TestCase):
+
+    def test_every_pair_is_probed_across_batch_boundaries(self):
+        from unittest import mock
+
+        from weftscan.core.models import Device, Port
+        scanner = NetworkScanner()
+        seen = []
+        scanner._probe_port_sync = lambda ip, n, t: seen.append((ip, n)) or Port(n, "closed")
+        devices = [Device(ip_address=f"10.0.0.{i}") for i in range(1, 4)]
+        with mock.patch.object(network, "PORT_BATCH", 4):      # 3 x 5 = 15 pairs, 4 batches
+            scanner._scan_ports_threaded(devices, ScanRequest("10.0.0.0/30", ports=(1, 2, 3, 4, 5)))
+        self.assertEqual(sorted(seen), sorted((d.ip_address, p) for d in devices for p in range(1, 6)))
+        self.assertTrue(all(len(d.open_ports) == 5 for d in devices))

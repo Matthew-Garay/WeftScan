@@ -60,9 +60,15 @@ def _read_name(data: bytes, offset: int) -> tuple[str, int]:
     labels: list[str] = []
     jumped = False
     end = offset
+    jumps = 0
     while offset < len(data):
         length = data[offset]
         if length & 0xC0 == 0xC0:
+            # A reply from any LAN device can point a name back at itself;
+            # real names need a handful of jumps, so a cap ends the loop.
+            jumps += 1
+            if jumps > 32 or offset + 1 >= len(data):
+                break
             if not jumped:
                 end = offset + 2
             pointer = ((length & 0x3F) << 8) | data[offset + 1]

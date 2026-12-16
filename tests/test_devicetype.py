@@ -5,6 +5,7 @@ documents shaped like the real ones captured on a LAN.
 """
 
 import struct
+import threading
 import unittest
 
 from weftscan.core import devicetype as dt
@@ -142,6 +143,17 @@ class Mdns(unittest.TestCase):
 
     def test_garbage_does_not_raise(self):
         self.assertEqual(parse_mdns_response(b"\x00\x01garbage", "10.0.0.7").services, set())
+
+    def test_a_name_that_points_at_itself_does_not_hang(self):
+        # Any device on the LAN can multicast this: a compressed name whose
+        # pointer leads back to itself used to spin the reader forever.
+        header = struct.pack("!HHHHHH", 0, 0x8400, 0, 1, 0, 0)
+        loop = bytes([0xC0, len(header)])          # pointer to its own offset
+        packet = header + loop + struct.pack("!HHIH", 12, 1, 120, 2) + loop
+        done = threading.Event()
+        threading.Thread(target=lambda: (parse_mdns_response(packet, "10.0.0.7"),
+                                         done.set()), daemon=True).start()
+        self.assertTrue(done.wait(2), "the mDNS parser is stuck in a pointer loop")
 
 
 class Announcement(unittest.TestCase):

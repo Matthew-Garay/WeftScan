@@ -302,7 +302,7 @@ def build_pdf(
 
     # -- KPI strip ------------------------------------------------------
     y -= 12
-    with_ports = sum(1 for d in devices if d.open_ports)
+    with_ports = sum(1 for d in devices if any(p.is_open for p in d.open_ports))
     vpn_devices = sum(1 for d in devices if d.is_vpn_active)
     # "At risk" counts what the risk engine scored, not what an inventory
     # baseline used to flag: with no baseline there is no "new device" to
@@ -487,7 +487,7 @@ def build_html(
             "</tr>"
         )
 
-    with_ports = sum(1 for d in devices if d.open_ports)
+    with_ports = sum(1 for d in devices if any(p.is_open for p in d.open_ports))
     vpn_devices = sum(1 for d in devices if d.is_vpn_active)
     at_risk = sum(1 for d in devices if d.risk_score >= 15)
     kpis = "".join(

@@ -38,6 +38,15 @@ class Reports(unittest.TestCase):
             self.assertIn("10.0.0.5", html.read_text(encoding="utf-8"))
             self.assertTrue(pdf.read_bytes().startswith(b"%PDF"))
 
+    def test_open_ports_tile_counts_only_open_ports(self):
+        # open_ports also keeps closed/filtered answers; they are not exposure.
+        quiet = Device(ip_address="10.0.0.9", open_ports=[Port(80, "closed"),
+                                                          Port(443, "filtered")])
+        with tempfile.TemporaryDirectory() as folder:
+            text = report.build_html(self.devices + [quiet], Path(folder, "r.html")).read_text(
+                encoding="utf-8")
+        self.assertIn('<b>1</b><span>Open ports</span>', text)
+
     def test_table_headings_follow_the_interface_language(self):
         i18n.set_language("es")
         with tempfile.TemporaryDirectory() as folder:

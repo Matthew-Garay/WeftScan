@@ -355,7 +355,7 @@ def whois_lookup(query: str) -> ToolResult:
     if code == 127:
         stdout = _whois_over_tcp(server, query)
         if not stdout:
-            result.ok, result.error = False, "whois no disponible (ni comando ni TCP)"
+            result.ok, result.error = False, "WHOIS unavailable (no whois command and no TCP access)"
             return result
     elif code != 0:
         result.ok, result.error = False, stderr.strip() or "whois failed"

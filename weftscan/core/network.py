@@ -25,6 +25,7 @@ import socket
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from itertools import islice
 from typing import Sequence
 
 from .identify import (
@@ -115,6 +116,10 @@ FAST_LIVENESS_TIMEOUT = 0.15
 #: whole list up to this size. Larger sweeps retry only STANDARD_PORTS, so a
 #: Full sweep of firewalled hosts does not double its slowest part.
 RETRY_MAX_PORTS = 256
+
+#: Probes handed to the port pool at a time; several times the worker count so
+#: the pool never idles between batches, small enough to bound memory.
+PORT_BATCH = 20000
 
 
 class NetworkScanner:
@@ -775,13 +780,13 @@ class NetworkScanner:
                     self._emit(ScannerEvent("Ports", "", completed, total))
 
         workers = max(1, min(request.concurrency, total))
+        pairs = ((device, port) for device in devices for port in request.ports)
         with ThreadPoolExecutor(max_workers=workers,
                                 thread_name_prefix="portscan") as pool:
-            list(pool.map(
-                lambda pair: probe(pair[0], pair[1]),
-                ((device, port) for device in devices
-                 for port in request.ports),
-            ))
+            # pool.map queues every pair at once: 250 hosts x the Full profile
+            # held ~600 MB before the first probe finished. Batches keep it flat.
+            while batch := list(islice(pairs, PORT_BATCH)):
+                list(pool.map(lambda pair: probe(pair[0], pair[1]), batch))
 
         self._retry_silent_hosts(devices, request, results)
 

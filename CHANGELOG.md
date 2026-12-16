@@ -1,5 +1,19 @@
 # Changelog
 
+## 4.1.2
+
+- **Security:** a crafted mDNS reply (any device on the LAN can send one
+  during a scan) could make a name point at itself and spin a thread
+  forever. Name reading now stops after 32 jumps.
+- The automatic range follows the route Windows really uses (lowest
+  metric). With Radmin VPN or similar installed, WeftScan suggested the
+  VPN's 26.0.0.0/17 instead of the Wi-Fi network.
+- The "Open ports" figure in security reports counted closed and filtered
+  answers too; it now counts only devices with a port actually open.
+- The port sweep hands probes to the thread pool in batches: a Full scan of
+  250 hosts peaked at about 600 MB, now about 60 MB.
+- The last Spanish message (WHOIS unavailable) is now English.
+
 ## 4.1.1
 
 - **Security reports work again.** Since the rebrand the HTML and PDF
