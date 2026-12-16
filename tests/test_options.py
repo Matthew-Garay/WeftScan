@@ -75,6 +75,9 @@ class SettingsFile(unittest.TestCase):
             path.write_text(json.dumps({"threads": "lots", "profile": "iot"}), encoding="utf-8")
             loaded = Settings.load(path)
             self.assertEqual((loaded.threads, loaded.profile), (1000, "iot"))
+            # Saved by PowerShell or Notepad with a BOM: still read, not reset.
+            path.write_text(json.dumps({"language": "es"}), encoding="utf-8-sig")
+            self.assertEqual(Settings.load(path).language, "es")
 
     def test_settings_from_the_old_names_are_picked_up(self):
         try:

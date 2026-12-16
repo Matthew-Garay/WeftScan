@@ -1244,7 +1244,7 @@ class ScannerApp(tk.Tk):
         tree.tag_configure("Gone", foreground=theme.PALETTE.danger)
         tree.tag_configure("New", foreground=theme.PALETTE.new)
         for row in rows:
-            tree.insert("", "end", values=row, tags=(row[0],))
+            tree.insert("", "end", values=(tr(row[0]),) + row[1:], tags=(row[0],))
         tree.pack(fill="both", expand=True)
         ttk.Button(frame, text=tr("Close"), command=window.destroy).pack(anchor="e", pady=(8, 0))
         window.bind("<Escape>", lambda _e: window.destroy())
@@ -1471,12 +1471,13 @@ class ScannerApp(tk.Tk):
         name = (self._label_for(dev).get("name") or dev.hostname) if dev else ""
         target = f"{name} ({ip})" if name else ip
         if action != "abort":
-            verb = "shut down" if action == "shutdown" else "restart"
+            question = (tr("Ask {0} to shut down in 30 seconds?") if action == "shutdown"
+                        else tr("Ask {0} to restart in 30 seconds?")).format(target)
             if not messagebox.askyesno(
-                    "Confirm", f"Ask {target} to {verb} in 30 seconds?\n\n"
-                               "The remote computer must allow it and you need administrator "
-                               "rights on it. Its user sees a warning and can be told to "
-                               "save their work.", icon="warning", parent=self):
+                    tr("Confirm"), question + "\n\n" + tr(
+                        "The remote computer must allow it and you need administrator "
+                        "rights on it. Its user sees a warning and can be told to "
+                        "save their work."), icon="warning", parent=self):
                 return
         ok, message = remote_power(ip, action)
         if ok:
@@ -1718,7 +1719,10 @@ class ScannerApp(tk.Tk):
         command = ([sys.executable] if getattr(sys, "frozen", False)
                    else [sys.executable, "-m", "weftscan.main"])
         try:
-            subprocess.Popen(command, cwd=str(Path(__file__).resolve().parents[2]))
+            # Frozen: the code folder is the exe's temp unpack dir, which must not
+            # stay the new process's cwd or the old one cannot delete it on exit.
+            cwd = None if getattr(sys, "frozen", False) else str(Path(__file__).resolve().parents[2])
+            subprocess.Popen(command, cwd=cwd)
         except OSError as exc:
             messagebox.showerror(APP_NAME, tr("Could not restart: {0}").format(exc), parent=self)
             return

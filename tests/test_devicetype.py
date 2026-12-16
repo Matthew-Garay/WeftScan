@@ -110,6 +110,14 @@ class Upnp(unittest.TestCase):
     def test_bad_xml_is_ignored(self):
         self.assertEqual(parse_upnp_description(b"<root><device>", "1.2.3.4").friendly_name, "")
 
+    def test_only_web_links_are_shown_as_admin_page(self):
+        # Any device on the LAN can announce this; a script URL must never be listed.
+        for url, shown in (("javascript:alert(1)", False), ("file:///C:/x", False),
+                           ("http://10.0.0.7/", True)):
+            device = Device(ip_address="10.0.0.7")
+            apply_announcement(device, DeviceInfo(ip="10.0.0.7", txt={"adminurl": url}))
+            self.assertEqual("Admin page" in device.details, shown, url)
+
 
 class Mdns(unittest.TestCase):
 

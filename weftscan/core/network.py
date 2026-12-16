@@ -1044,6 +1044,8 @@ def apply_announcement(device: Device, info: DeviceInfo) -> None:
                          ("Serial number", info.serial_number),
                          ("Firmware", info.firmware),
                          ("Admin page", info.admin_url or info.txt.get("adminurl", ""))):
+        if label == "Admin page" and not value.startswith(("http://", "https://")):
+            continue        # announced by any device on the LAN: show only web links
         if value:
             device.details[label] = value
     if info.mdns_host and info.mdns_host.lower() != (device.hostname or "").lower():

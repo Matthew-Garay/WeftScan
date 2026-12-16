@@ -103,7 +103,9 @@ def brand(vendor: str) -> str:
     short = (vendor or "").strip()
     while (trimmed := _VENDOR_NOISE.sub("", short).strip(" ,.-")) not in (short, ""):
         short = trimmed
-    return short.title() if short.isupper() and len(short) > 3 else short
+    # "HUAWEI" reads better as "Huawei"; "TP-LINK" or "3COM" would turn into "Tp-Link".
+    styled = any(c == "-" or c.isdigit() for c in short)
+    return short.title() if short.isupper() and len(short) > 3 and not styled else short
 
 
 def brand_model_text(device: Device) -> str:

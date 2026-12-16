@@ -1,5 +1,25 @@
 # Changelog
 
+## 4.1.1
+
+- **Security reports work again.** Since the rebrand the HTML and PDF
+  reports asked the theme for colours it no longer had and failed; they now
+  build, and their table headings follow the interface language.
+- Changing the language in `WeftScan.exe` no longer leaves a copy of the app
+  behind in the Windows temp folder.
+- A `settings.json` saved with a BOM (PowerShell, some editors) is read
+  instead of silently resetting every preference.
+- Brands written with a hyphen or digits keep their spelling ("TP-LINK",
+  not "Tp-Link").
+- Shut down / restart confirmations and the "changes since last scan" list
+  are fully translated.
+- An admin page announced over mDNS is listed only when it is a web link,
+  like the UPnP one.
+- Secondary text is darker so it reaches 4.5:1 contrast on every surface;
+  monitored hosts without a name show their device type instead of a blank.
+- Releases are built by GitHub Actions from the tag, with a note about the
+  Windows SmartScreen warning.
+
 ## 4.1
 
 - Open ports no longer go missing on sleepy devices: a host that answered

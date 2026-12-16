@@ -352,7 +352,7 @@ class MonitorTab(ttk.Frame):
             row = rows[ip]
             category = self._categories.get(ip, "")
             name = row["label"] if row["label"] and row["label"] != ip else (
-                tr(category_name(category)) if category else "")
+                tr(category_name(category or "network")))
             values = (
                 name, ip,
                 tr(STATUS_TEXT.get(row["status"],

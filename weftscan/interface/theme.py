@@ -37,7 +37,7 @@ class Palette:
     # Ink on white, cool loom-steel chrome, one indigo accent.
     ink: str = "#1B2033"           # primary text: indigo-black ink
     ink_2: str = "#454B5E"         # secondary text
-    ink_3: str = "#737889"         # tertiary text, placeholders
+    ink_3: str = "#616677"         # tertiary text: >= 4.5:1 on paper, chrome, selection
     paper: str = "#FFFFFF"         # work surfaces
     chrome: str = "#EEF0F4"        # window background, rails, bars (loom steel)
     hairline: str = "#D3D7E0"      # borders and dividers

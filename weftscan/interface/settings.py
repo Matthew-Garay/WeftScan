@@ -34,7 +34,7 @@ def _source_files() -> tuple[Path, ...]:
 
 def _read_dict(path: Path) -> dict | None:
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(path.read_text(encoding="utf-8-sig"))  # tolerate a BOM from Notepad/PowerShell
     except (OSError, ValueError):
         return None
     return data if isinstance(data, dict) else None

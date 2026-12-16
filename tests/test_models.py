@@ -111,6 +111,7 @@ class PortsColumn(unittest.TestCase):
         except Exception as exc:  # pragma: no cover - no tkinter
             self.skipTest("no interface: %s" % exc)
         self.assertEqual(brand("HUAWEI TECHNOLOGIES CO.,LTD"), "Huawei")
+        self.assertEqual(brand("TP-LINK TECHNOLOGIES CO.,LTD."), "TP-LINK")
         self.assertEqual(brand("CLOUD NETWORK TECHNOLOGY SINGAPORE PTE. LTD."),
                          "Cloud Network Technology Singapore")
         printer = Device(ip_address="10.0.0.5", vendor="Seiko Epson Corporation",

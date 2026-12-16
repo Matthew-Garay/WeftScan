@@ -271,10 +271,10 @@ def build_pdf(
     from ..interface.theme import current
 
     pal = current()
-    brand = _hex_to_rgb(pal.primary)
-    ink = _hex_to_rgb(pal.text_primary)
-    soft = _hex_to_rgb(pal.text_secondary)
-    zebra = _hex_to_rgb(pal.row_odd)
+    brand = _hex_to_rgb(pal.accent)
+    ink = _hex_to_rgb(pal.ink)
+    soft = _hex_to_rgb(pal.ink_2)
+    zebra = _hex_to_rgb(pal.row_alt)
 
     now = datetime.now()
     writer = PdfWriter()
@@ -356,12 +356,12 @@ def _draw_table(writer, devices, y, brand, zebra, ink, soft) -> float:
             x = _table_x(index, total)
             if align == "r":
                 writer.text(x + col_width * width / total - 5, at - 6,
-                            title.upper(), font, 7, 1.0)
+                            i18n.tr(title).upper(), font, 7, 1.0)
             elif align == "c":
                 writer.text(x + col_width * width / total / 2 - 12, at - 6,
-                            title.upper(), font, 7, 1.0)
+                            i18n.tr(title).upper(), font, 7, 1.0)
             else:
-                writer.text(x + 4, at - 6, title.upper(), font, 7, 1.0)
+                writer.text(x + 4, at - 6, i18n.tr(title).upper(), font, 7, 1.0)
         return at - row_height
 
     y = header(y)
@@ -443,8 +443,7 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
 <div class="kpis">{kpis}</div>
 <h2>{inventory_title}</h2>
 <table>
-<thead><tr><th>IP</th><th>Status</th><th>Hostname</th><th>MAC</th>
-<th>Vendor</th><th>Model</th><th>Type</th><th>VPN</th><th>Ports</th></tr></thead>
+<thead><tr>{headings}</tr></thead>
 <tbody>{device_rows}</tbody>
 </table>
 </body>
@@ -502,6 +501,8 @@ def build_html(
     )
 
     document = _HTML_TEMPLATE.format(
+        headings="".join(f"<th>{esc(i18n.tr(title))}</th>" for title in (
+            "IP", "Status", "Hostname", "MAC", "Vendor", "Model", "Type", "VPN", "Ports")),
         lang=i18n.get_language(),
         title=esc(i18n.t("report.inventory")),
         subtitle=esc(i18n.t("report.subtitle")),
@@ -513,9 +514,9 @@ def build_html(
         kpis=kpis,
         inventory_title=esc(i18n.t("report.inventory")),
         device_rows="".join(rows) or "<tr><td colspan=9>-</td></tr>",
-        bg=pal.background, surface=pal.surface, fg=pal.text_primary,
-        muted=pal.text_secondary, border=pal.border, primary=pal.header_bg,
-        zebra=pal.row_odd, online=pal.online, vpn=pal.vpn,
+        bg=pal.chrome, surface=pal.paper, fg=pal.ink,
+        muted=pal.ink_2, border=pal.hairline, primary=pal.accent,
+        zebra=pal.row_alt, online=pal.ok, vpn=pal.warn,
     )
 
     target = Path(path)

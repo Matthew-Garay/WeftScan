@@ -1,0 +1,57 @@
+name: Release
+
+# Pushing a tag such as v4.1.1 tests the code, builds WeftScan.exe and
+# publishes a GitHub release with that version's CHANGELOG section.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pyinstaller==6.22.3
+
+      - name: Run tests
+        run: python -m unittest discover -s tests -t .
+
+      - name: Build WeftScan.exe
+        run: pyinstaller --noconfirm --clean WeftScan.spec
+
+      - name: Write release notes
+        shell: bash
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v v="## $version" '$0==v{f=1;next} /^## /{if(f)exit} f' CHANGELOG.md > notes.md
+          test -s notes.md || { echo "CHANGELOG.md has no '## $version' section"; exit 1; }
+          cat >> notes.md <<'EOF'
+
+          **Download:** `WeftScan.exe` below (Windows 10/11, no install). Run it as
+          administrator for the full device sweep.
+
+          **Windows SmartScreen:** the exe is not code-signed, so the first start may
+          show "Windows protected your PC". Click **More info → Run anyway**.
+          EOF
+
+      - name: Publish release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/WeftScan.exe \
+            --title "WeftScan ${GITHUB_REF_NAME#v}" --notes-file notes.md --latest
