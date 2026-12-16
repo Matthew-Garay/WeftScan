@@ -1,3 +1,5 @@
+<img src="docs/logo.png" alt="WeftScan logo" width="96">
+
 # WeftScan
 
 **See the whole weave of your network.**

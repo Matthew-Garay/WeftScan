@@ -115,6 +115,6 @@ that answered are indigo stitches. Status colours are natural dyes and appear
 only on the row badges and the weave: verdigris (online badge), weld (needs
 attention), madder (critical); new devices are ink.
 Bahnschrift, shipped with Windows, sets the wordmark and titles;
-Segoe UI sets everything you read. The app mark is a small piece of weave
-with one loose weld thread. Icons are outline glyphs on a 64-unit grid drawn
+Segoe UI sets everything you read. The app mark is a W drawn as a network
+path: white links and round nodes over a pale band, on the indigo accent. Icons are outline glyphs on a 64-unit grid drawn
 by `tools/make_icons.py`.

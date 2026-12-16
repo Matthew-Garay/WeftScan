@@ -347,50 +347,27 @@ def badge(colour, star: bool = False) -> Image.Image:
 
 
 def app_mark() -> Image.Image:
-    """Application icon: a small piece of weave with one loose thread.
+    """Application icon: a W drawn as a network path.
 
-    Three warp threads run down, three weft threads run across, passing
-    over and under each other. The last weft thread is dyed weld and stops
-    short: the loose thread WeftScan is there to find.
+    Four links join five points: two top ends, two valleys and the peak in
+    the middle, each joint a round node like a host on the map. The pale band
+    between the top edge and the W is the range being swept. White and pale
+    indigo on the indigo of the primary action, so it matches the window.
     """
     image = Image.new("RGBA", (CANVAS, CANVAS), (0, 0, 0, 0))
     draw = ImageDraw.Draw(image)
     u = CANVAS / GRID
-    draw.rounded_rectangle((2 * u, 2 * u, 62 * u, 62 * u), radius=13 * u, fill=ACCENT)
-    warp = (163, 176, 226, 255)     # pale indigo: the threads running down
-    lanes = (20, 32, 44)            # centres of the threads, both directions
-    half = 3.4                      # half the thread width
-    edge = 1.8                      # gap that shows which thread is on top
-    lo, hi = 11, 53                 # where threads start and end
-    loose_end = 36                  # the loose thread stops here
-
-    def vertical(x, y0, y1, colour, pad=0.0):
-        draw.rectangle(((x - half - pad) * u, y0 * u, (x + half + pad) * u, y1 * u),
-                       fill=colour)
-
-    def horizontal(y, x0, x1, colour, pad=0.0):
-        draw.rectangle((x0 * u, (y - half - pad) * u, x1 * u, (y + half + pad) * u),
-                       fill=colour)
-
-    for x in lanes:
-        vertical(x, lo, hi, warp)
-    for row, y in enumerate(lanes):
-        loose = row == len(lanes) - 1
-        end = loose_end if loose else hi
-        colour = WELD if loose else WHITE
-        horizontal(y, lo, end, colour)
-        for column, x in enumerate(lanes):
-            if x - half > end:
-                continue
-            # At each crossing the thread on top is laid over a gap cut in
-            # the accent colour, which is what makes the weave read.
-            if (row + column) % 2:
-                for fill, pad in ((ACCENT, edge), (warp, 0.0)):
-                    vertical(x, y - half - edge, y + half + edge, fill, pad=pad)
-            else:
-                x0, x1 = x - half - edge, min(end, x + half + edge)
-                for fill, pad in ((ACCENT, edge), (colour, 0.0)):
-                    horizontal(y, x0, x1, fill, pad=pad)
+    draw.rounded_rectangle((2 * u, 2 * u, 62 * u, 62 * u), radius=14 * u, fill=ACCENT)
+    band = (163, 176, 226, 255)      # pale indigo, the same tint as the old warp
+    path = [(10.8, 21.0), (18.5, 43.5), (31.9, 25.4), (45.4, 43.5), (53.2, 21.0)]
+    points = [(x * u, y * u) for x, y in path]
+    draw.polygon(points + [(points[-1][0], points[0][1])], fill=band)
+    stroke = 3.4 * u
+    draw.line(points, fill=WHITE, width=round(stroke), joint="curve")
+    for index, (x, y) in enumerate(points):
+        # Joints are nodes; the two open ends only get a round cap.
+        r = stroke / 2 if index in (0, len(points) - 1) else 3.2 * u
+        draw.ellipse((x - r, y - r, x + r, y + r), fill=WHITE)
     return image
 
 
@@ -420,6 +397,7 @@ def main() -> None:
         assets / "icon.ico", sizes=[(16, 16), (20, 20), (24, 24), (32, 32), (48, 48), (64, 64),
                                      (256, 256)])
     save(mark, "app", (16, 20, 24, 32, 48))
+    mark.resize((256, 256), Image.LANCZOS).save(ROOT / "docs" / "logo.png")   # README
     sheet = Image.new("RGBA", (8 + 56 * 9, 8 + 56 * 4), WHITE)
     names = list(DEVICES) + list(INTERFACE)
     for index, name in enumerate(names):

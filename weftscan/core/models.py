@@ -15,7 +15,7 @@ PortState = Literal["open", "closed", "filtered"]
 
 #: Product identity, shared by the window, the reports and the HTTP probes.
 APP_NAME = "WeftScan"
-APP_VERSION = "4.1.3"
+APP_VERSION = "4.1.4"
 USER_AGENT = f"{APP_NAME}/{APP_VERSION}"
 
 #: Ports most often exposed by reachable machines. Kept as the fallback name

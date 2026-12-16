@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.1.4
+
+- New logo: a **W** drawn as a network path, white links and round nodes
+  over a pale band, on the app's indigo. It is the window and taskbar icon,
+  the mark next to the name in the header, the `WeftScan.exe` icon and the
+  README logo, all drawn by `tools/make_icons.py`.
+
 ## 4.1.3
 
 - Smart TVs are listed as **TV**. A Samsung Q60BA announced AirPlay audio
