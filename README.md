@@ -4,6 +4,8 @@
 
 **See the whole weave of your network.**
 
+Logo files in every size and format: [branding/](branding/).
+
 WeftScan is a free, open-source network scanner and security audit for Windows, made for IT technicians and whoever looks after a small office network. It finds every device, tells you what each one is, checks its open ports and points out the loose threads: the services that put the network at risk.
 
 ![Devices view showing a sample office network](docs/screenshots/devices.png)

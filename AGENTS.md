@@ -101,6 +101,8 @@ touch the user's preferences.
   builds the baseline; *Settings › Forget known devices* resets it.
 - Treeview column widths and row heights are pixels: always pass them
   through `theme.px()` so they scale with the screen DPI.
+- The logo (`branding/`, `docs/logo.png`, `assets/icon.*`) and all icons are
+  drawn by `tools/make_icons.py`; rerun it after changing the mark.
 - Icons are PNGs drawn by `tools/make_icons.py` (Pillow, design time only)
   into `assets/icons`; `theme.Icons` loads them and composites the status
   badge. A new device category needs a glyph there and a key in

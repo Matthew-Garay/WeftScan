@@ -346,29 +346,109 @@ def badge(colour, star: bool = False) -> Image.Image:
     return image
 
 
-def app_mark() -> Image.Image:
+#: The W as a network path on the 64-unit grid: top ends, valleys and peak.
+MARK_PATH = ((10.8, 21.0), (18.5, 43.5), (31.9, 25.4), (45.4, 43.5), (53.2, 21.0))
+MARK_STROKE = 3.4        # link width
+MARK_NODE = 3.2          # node radius at the three joints
+MARK_BAND = (163, 176, 226, 255)     # pale indigo between the top edge and the W
+BRANDING = ROOT / "branding"
+
+
+def app_mark(canvas: int = CANVAS, tile=ACCENT, line=WHITE, band=MARK_BAND) -> Image.Image:
     """Application icon: a W drawn as a network path.
 
     Four links join five points: two top ends, two valleys and the peak in
     the middle, each joint a round node like a host on the map. The pale band
     between the top edge and the W is the range being swept. White and pale
     indigo on the indigo of the primary action, so it matches the window.
+    ``tile=None`` draws the W alone, for the one-colour versions.
     """
-    image = Image.new("RGBA", (CANVAS, CANVAS), (0, 0, 0, 0))
+    image = Image.new("RGBA", (canvas, canvas), (0, 0, 0, 0))
     draw = ImageDraw.Draw(image)
-    u = CANVAS / GRID
-    draw.rounded_rectangle((2 * u, 2 * u, 62 * u, 62 * u), radius=14 * u, fill=ACCENT)
-    band = (163, 176, 226, 255)      # pale indigo, the same tint as the old warp
-    path = [(10.8, 21.0), (18.5, 43.5), (31.9, 25.4), (45.4, 43.5), (53.2, 21.0)]
-    points = [(x * u, y * u) for x, y in path]
+    u = canvas / GRID
+    if tile:
+        draw.rounded_rectangle((2 * u, 2 * u, 62 * u, 62 * u), radius=14 * u, fill=tile)
+    points = [(x * u, y * u) for x, y in MARK_PATH]
     draw.polygon(points + [(points[-1][0], points[0][1])], fill=band)
-    stroke = 3.4 * u
-    draw.line(points, fill=WHITE, width=round(stroke), joint="curve")
+    stroke = MARK_STROKE * u
+    draw.line(points, fill=line, width=round(stroke), joint="curve")
     for index, (x, y) in enumerate(points):
         # Joints are nodes; the two open ends only get a round cap.
-        r = stroke / 2 if index in (0, len(points) - 1) else 3.2 * u
-        draw.ellipse((x - r, y - r, x + r, y + r), fill=WHITE)
+        r = stroke / 2 if index in (0, len(points) - 1) else MARK_NODE * u
+        draw.ellipse((x - r, y - r, x + r, y + r), fill=line)
     return image
+
+
+def mark_svg(tile: str | None, line: str, band: str, band_opacity: float = 1.0) -> str:
+    """The same mark as scalable SVG, on the 64-unit grid."""
+    pts = " ".join(f"{x},{y}" for x, y in MARK_PATH)
+    band_pts = pts + f" {MARK_PATH[-1][0]},{MARK_PATH[0][1]}"
+    nodes = "".join(f'<circle cx="{x}" cy="{y}" r="{MARK_NODE}"/>' for x, y in MARK_PATH[1:-1])
+    parts = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="512" height="512">',
+             "<title>WeftScan</title>"]
+    if tile:
+        parts.append(f'<rect x="2" y="2" width="60" height="60" rx="14" fill="{tile}"/>')
+    parts += [f'<polygon points="{band_pts}" fill="{band}" fill-opacity="{band_opacity}"/>',
+              f'<polyline points="{pts}" fill="none" stroke="{line}" stroke-width="{MARK_STROKE}" '
+              'stroke-linecap="round" stroke-linejoin="round"/>',
+              f'<g fill="{line}">{nodes}</g>', "</svg>\n"]
+    return "".join(parts)
+
+
+def _hex(colour) -> str:
+    return "#{:02X}{:02X}{:02X}".format(*colour[:3])
+
+
+def _wordmark_font(size: int):
+    """Bahnschrift sets the wordmark in the window; fall back to Segoe UI Semibold."""
+    for name in ("bahnschrift.ttf", "seguisb.ttf", "segoeuib.ttf", "arialbd.ttf"):
+        try:
+            font = ImageFont.truetype(name, size)
+            if name == "bahnschrift.ttf":
+                font.set_variation_by_name("SemiBold")
+            return font
+        except (OSError, ValueError):
+            continue
+    return ImageFont.load_default()
+
+
+def lockup(text_colour) -> Image.Image:
+    """Icon plus the WeftScan wordmark, for headers, slides and the web."""
+    height = 256
+    icon = app_mark(1024).resize((height, height), Image.LANCZOS)
+    font = _wordmark_font(150)
+    box = ImageDraw.Draw(icon).textbbox((0, 0), "WeftScan", font=font)
+    width = height + 48 + (box[2] - box[0]) + 24
+    image = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    image.alpha_composite(icon)
+    draw = ImageDraw.Draw(image)
+    y = (height - (box[3] - box[1])) / 2 - box[1]
+    draw.text((height + 48, y), "WeftScan", font=font, fill=text_colour)
+    return image
+
+
+def brand_kit() -> None:
+    """Every size and format of the logo, under branding/ (see its README)."""
+    png = BRANDING / "png"
+    png.mkdir(parents=True, exist_ok=True)
+    big = app_mark(4096)                                   # oversampled for 1024 px
+    for size in (16, 24, 32, 48, 64, 128, 256, 512, 1024):
+        big.resize((size, size), Image.LANCZOS).save(png / f"weftscan-icon-{size}.png")
+    big.resize((256, 256), Image.LANCZOS).save(
+        BRANDING / "weftscan.ico", sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64),
+                                          (128, 128), (256, 256)])
+    ink = rgba(PALETTE.ink)
+    one_colour = {"white": WHITE, "indigo": ACCENT}
+    for name, colour in one_colour.items():
+        faint = colour[:3] + (90,)
+        app_mark(4096, tile=None, line=colour, band=faint).resize(
+            (512, 512), Image.LANCZOS).save(png / f"weftscan-mark-{name}-512.png")
+        (BRANDING / f"weftscan-mark-{name}.svg").write_text(
+            mark_svg(None, _hex(colour), _hex(colour), 0.35), encoding="utf-8")
+    (BRANDING / "weftscan-icon.svg").write_text(
+        mark_svg(_hex(ACCENT), "#FFFFFF", _hex(MARK_BAND)), encoding="utf-8")
+    lockup(ink).save(png / "weftscan-lockup-light.png")      # dark text, light backgrounds
+    lockup(WHITE).save(png / "weftscan-lockup-dark.png")     # white text, dark backgrounds
 
 
 def save(image: Image.Image, name: str, sizes) -> None:
@@ -398,6 +478,7 @@ def main() -> None:
                                      (256, 256)])
     save(mark, "app", (16, 20, 24, 32, 48))
     mark.resize((256, 256), Image.LANCZOS).save(ROOT / "docs" / "logo.png")   # README
+    brand_kit()
     sheet = Image.new("RGBA", (8 + 56 * 9, 8 + 56 * 4), WHITE)
     names = list(DEVICES) + list(INTERFACE)
     for index, name in enumerate(names):
