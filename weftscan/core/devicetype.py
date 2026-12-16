@@ -92,10 +92,16 @@ _SELF_DESCRIBED: tuple[tuple[str, str], ...] = (
     (r"digitalsecuritycamera|networkvideotransmitter|onvif", CAMERA),
     (r"_androidtvremote|_amzn-wplay", TV),
     (r"_googlecast\._tcp", MEDIA),
-    (r"_sonos\._tcp|_spotify-connect|_raop\._tcp", SPEAKER),
+    (r"_sonos\._tcp|_spotify-connect", SPEAKER),
     (r"_hap\._tcp|_matter\._tcp", SMART_HOME),
-    (r"mediarenderer|mediaserver:.*|dial", MEDIA),
     (r"_apple-mobdev2|_companion-link", PHONE),
+)
+
+#: Announcements many kinds of device make: TVs speak AirPlay audio and DLNA
+#: rendering too, so these decide only when the model names nothing better.
+_GENERIC_SELF_DESCRIBED: tuple[tuple[str, str], ...] = (
+    (r"_raop\._tcp", SPEAKER),
+    (r"mediarenderer|mediaserver:.*|dial", MEDIA),
 )
 
 #: Model / friendly-name keywords (from UPnP, mDNS TXT or the web page).
@@ -219,6 +225,9 @@ def categorize(
     if category:
         return category
     category = _first_match(" ".join(filter(None, (model_text, device.model))), _MODEL_WORDS)
+    if category:
+        return category
+    category = _first_match(self_description, _GENERIC_SELF_DESCRIBED)
     if category:
         return category
     category = _first_match(device.hostname, _HOSTNAME_WORDS)

@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.1.3
+
+- Smart TVs are listed as **TV**. A Samsung Q60BA announced AirPlay audio
+  and DLNA rendering, which were read as "speaker" and "media player"
+  before its own model name was looked at. Those generic announcements now
+  decide only when the model says nothing more specific.
+
 ## 4.1.2
 
 - **Security:** a crafted mDNS reply (any device on the LAN can send one

@@ -35,6 +35,20 @@ class Categories(unittest.TestCase):
         self.assertEqual(dt.categorize(device, self_description="_googlecast._tcp"), dt.MEDIA)
         self.assertEqual(dt.categorize(device, self_description="_ipp._tcp"), dt.PRINTER)
 
+    def test_a_tv_that_also_speaks_airplay_audio_is_a_tv(self):
+        # A real Samsung Q60BA announced AirPlay audio and DLNA rendering, and
+        # was listed as a speaker although its own name says TV.
+        tv_services = ("_airplay._tcp _raop._tcp urn:schemas-upnp-org:device:MediaRenderer:1 "
+                       "urn:dial-multiscreen-org:device:dial:1")
+        self.assertEqual(dt.categorize(_device(vendor="Samsung Electronics Co.,Ltd"),
+                                       self_description=tv_services,
+                                       model_text="Samsung Q60BA 55 TV"), dt.TV)
+        # Without a telling model, the same announcements still decide.
+        self.assertEqual(dt.categorize(_device(), self_description="_raop._tcp"), dt.SPEAKER)
+        self.assertEqual(dt.categorize(_device(), self_description="mediarenderer"), dt.MEDIA)
+        self.assertEqual(dt.categorize(_device(), self_description="_raop._tcp",
+                                       model_text="HomePod mini"), dt.SPEAKER)
+
     def test_model_words(self):
         for model, expected in (("BRAVIA 4K", dt.TV), ("iPhone 15", dt.PHONE),
                                 ("DiskStation DS920+", dt.STORAGE),
