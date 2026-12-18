@@ -47,6 +47,7 @@ from ..i18n import tr
 from .. import i18n
 from ..actions.exporter import export as export_devices
 from ..actions.exporter import load_json
+from ..actions.history import save_scan
 from ..actions.menu import (
     best_web_port,
     open_ftp,
@@ -69,6 +70,7 @@ from ..nettools import tools as nettools
 from ..nettools.profiles import CUSTOM, PROFILES, get_profile, parse_ports
 from . import theme
 from .monitor_tab import MonitorTab
+from . import settings as settings_module
 from .settings import Settings
 from .tools_tab import ToolsTab
 from .widgets import (
@@ -1115,6 +1117,7 @@ class ScannerApp(tk.Tk):
         if complete:
             self._mark_new_devices()
             self._track_changes()
+            self._save_history()
         total = len(self._devices)
         verb = {"Finished": tr("Scan finished"), "Stopped": tr("Scan stopped"),
                 "Error": tr("Scan failed")}.get(self._outcome, tr("Scan finished"))
@@ -1135,6 +1138,19 @@ class ScannerApp(tk.Tk):
         self._set_status(status)
         if self._language_pending:
             self._apply_language()
+
+    def _history_dir(self) -> Path:
+        """Next to the settings file, so tests that redirect one redirect both."""
+        return Path(settings_module.SETTINGS_FILE).parent / "history"
+
+    def _save_history(self) -> None:
+        """Keep this complete scan for the Overview trend; never fails a scan."""
+        try:
+            save_scan(self._sorted_devices(), {"range": self._last_range,
+                                               "profile": self._last_profile},
+                      folder=self._history_dir())
+        except Exception:  # noqa: BLE001 - history is a convenience
+            logger.warning("Could not save the scan history", exc_info=True)
 
     def _mark_new_devices(self) -> None:
         """Flag devices never seen in an earlier scan (by MAC, else IP)."""
