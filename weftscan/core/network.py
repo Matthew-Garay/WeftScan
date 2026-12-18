@@ -1043,6 +1043,8 @@ def apply_announcement(device: Device, info: DeviceInfo) -> None:
         kinds = sorted({re.sub(r"^urn:[^:]+:device:([^:]+).*$", r"\1", kind)
                         for kind in info.upnp_types})
         device.details["UPnP device"] = ", ".join(kinds)
+    if info.location:
+        device.upnp_location = info.location
     if info.server:
         device.details["UPnP server"] = info.server
     for label, value in (("Model description", info.model_description),

@@ -133,6 +133,8 @@ class Device:
     #: Extra facts the device announced (friendly name, UPnP server, mDNS
     #: services...), shown as-is in the details panel.
     details: dict[str, str] = field(default_factory=dict)
+    #: UPnP description URL the device announced (not exported; used by checks).
+    upnp_location: str = ""
 
     def __post_init__(self) -> None:
         self.mac_address = normalize_mac_address(self.mac_address)

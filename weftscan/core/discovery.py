@@ -114,6 +114,9 @@ class DeviceInfo:
     firmware: str = ""
     #: Web page the device names for its own settings (UPnP presentationURL).
     admin_url: str = ""
+    #: Where the UPnP description was read (SSDP LOCATION); the router's
+    #: port-mapping service is found from it.
+    location: str = ""
     upnp_types: set[str] = field(default_factory=set)
     #: DNS-SD service types published (e.g. "_googlecast._tcp").
     services: set[str] = field(default_factory=set)
@@ -125,7 +128,7 @@ class DeviceInfo:
 
     def merge(self, other: "DeviceInfo") -> None:
         for name in ("friendly_name", "manufacturer", "model", "model_number",
-                     "model_description", "serial_number", "firmware", "admin_url",
+                     "model_description", "serial_number", "firmware", "admin_url", "location",
                      "server", "mdns_host"):
             if not getattr(self, name) and getattr(other, name):
                 setattr(self, name, getattr(other, name))
@@ -227,7 +230,9 @@ def fetch_upnp_description(location: str, timeout: float = DESCRIPTION_TIMEOUT) 
             body = response.read(65536)
     except Exception:  # noqa: BLE001 - a description is a nicety
         return info
-    return parse_upnp_description(body, host)
+    info = parse_upnp_description(body, host)
+    info.location = location
+    return info
 
 
 def parse_upnp_description(body: bytes, ip: str) -> DeviceInfo:
