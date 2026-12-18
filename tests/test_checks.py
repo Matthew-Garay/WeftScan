@@ -257,5 +257,59 @@ class RunChecks(unittest.TestCase):
         smb.assert_not_called()
 
 
+try:
+    import tempfile
+    from pathlib import Path
+
+    from weftscan.interface import settings as settings_module
+    from weftscan.interface import ui
+    from weftscan.interface.settings import Settings
+    _GUI = True
+except Exception:  # pragma: no cover - no tkinter, no interface
+    _GUI = False
+
+
+@unittest.skipUnless(_GUI, "the interface needs tkinter")
+class WindowRunsChecks(unittest.TestCase):
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self._saved = settings_module.SETTINGS_FILE
+        settings_module.SETTINGS_FILE = Path(self._tmp.name) / "settings.json"
+        try:
+            self.app = ui.ScannerApp(settings=Settings())
+        except Exception as exc:  # pragma: no cover - CI without a display
+            settings_module.SETTINGS_FILE = self._saved
+            self._tmp.cleanup()
+            self.skipTest(f"no display: {exc}")
+        self.app.withdraw()
+
+    def tearDown(self):
+        self.app.destroy()
+        settings_module.SETTINGS_FILE = self._saved
+        self._tmp.cleanup()
+
+    def test_scan_worker_runs_checks_before_publishing_devices(self):
+        nas = _device("10.0.0.2", mac="AA:00:00:00:00:02", ports=(445,))
+        self.app._scanner = mock.Mock(scan=mock.Mock(return_value=[nas]))
+
+        def fake_checks(devices, gateway, previous_gateway_mac, stop, progress):
+            devices[0].findings.append(checks._finding("10.0.0.2", "high", "chk.smb1"))
+            devices[0].risk_score = 15
+            progress(1, 1)
+
+        with mock.patch.object(ui, "run_checks", side_effect=fake_checks), \
+                mock.patch.object(ui, "default_gateway", return_value="10.0.0.1"):
+            self.app._run_scan(mock.Mock(target_range="10.0.0.0/24"), threading.Event())
+        events = []
+        while not self.app._events.empty():
+            events.append(self.app._events.get_nowait())
+        phases = [e.phase for e in events]
+        self.assertLess(phases.index("Checks"), phases.index("Device"))
+        published = next(e.device for e in events if e.phase == "Device")
+        self.assertEqual(_keys(published.findings)[-1], "chk.smb1.title")
+        self.assertEqual(published.risk_score, 15)
+
+
 if __name__ == "__main__":
     unittest.main()

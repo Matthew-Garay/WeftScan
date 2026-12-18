@@ -80,6 +80,8 @@ class EventContract(WindowTestCase):
         source = inspect.getsource(network)
         for phase in (ui.PHASE_DEVICE, ui.PHASE_FINISHED, ui.PHASE_CANCELLED,
                       ui.PHASE_ERROR, *ui.PROGRESS_PHASES):
+            if phase == ui.PHASE_CHECKS:
+                continue          # posted by the window's worker after the engine is done
             self.assertIn(f'ScannerEvent("{phase}"', source, phase)
 
     def test_devices_reach_the_table_and_the_scan_finishes(self):

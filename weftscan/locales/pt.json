@@ -382,6 +382,7 @@
  "Run a scan first, then audit a device": "Execute um escaneamento primeiro e depois audite um dispositivo",
  "Run a scan to see the devices on this network": "Execute um escaneamento para ver os dispositivos desta rede",
  "Run a trace to plot the path to a destination": "Execute um traceroute para traçar o caminho até um destino",
+ "Running security checks": "Executando verificações de segurança",
  "Running {0}…": "Executando {0}…",
  "SMB and RDP open together": "SMB e RDP abertos ao mesmo tempo",
  "SMB is served together with the legacy NetBIOS session service, which keeps the old attack surface alive.": "O SMB é servido junto com o serviço de sessão NetBIOS legado, o que mantém viva a antiga superfície de ataque.",

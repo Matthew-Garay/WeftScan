@@ -25,11 +25,12 @@ from typing import Sequence, TextIO
 
 from . import i18n
 from .actions.exporter import export
+from .analysis.checks import run_checks
 from .analysis.exposure import exposure_findings, exposure_score
 from .core.devicetype import category_name
 from .core.models import Device, ScannerEvent
 from .core.network import NetworkScanner
-from .core.utils import is_elevated, local_network_hint, plan_targets
+from .core.utils import default_gateway, is_elevated, local_network_hint, plan_targets
 from .nettools.profiles import CUSTOM, PROFILES, get_profile, parse_ports
 
 EXIT_OK, EXIT_ERROR, EXIT_USAGE, EXIT_RISK, EXIT_INTERRUPTED = 0, 1, 2, 3, 130
@@ -61,6 +62,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("-i", "--interface", default="", help="network adapter name")
     parser.add_argument("--no-resolve", action="store_true", help="skip hostname resolution")
     parser.add_argument("--no-identify", action="store_true", help="skip model identification")
+    parser.add_argument("--no-checks", action="store_true",
+                        help="skip the security checks (TLS, anonymous FTP, SMBv1, UPnP...)")
     parser.add_argument("--only-open", action="store_true",
                         help="list only hosts with open ports")
     parser.add_argument("-o", "--output", action="append", default=[], metavar="FILE",
@@ -188,6 +191,10 @@ def run(argv: Sequence[str] | None = None, out: TextIO | None = None,
     for device in devices:
         device.findings = exposure_findings(device)
         device.risk_score = exposure_score(device)
+    if devices and not args.no_checks:
+        if not args.quiet:
+            print("  Running security checks...", file=err)
+        run_checks(devices, gateway=default_gateway())
 
     shown = [d for d in devices if not args.only_open or any(p.is_open for p in d.open_ports)]
     print(format_table(shown), file=out)

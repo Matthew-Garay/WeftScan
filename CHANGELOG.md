@@ -1,5 +1,25 @@
 # Changelog
 
+## 4.3.0
+
+- **Security checks** run after every scan (new "Running security checks"
+  phase, about two seconds on a home network). Each one is read-only, never
+  guesses a password and gives up after 3 s:
+  - TLS on 443/8443: obsolete protocol, expired or self-signed certificate.
+  - A password form served over plain HTTP (80, 8080, 8000, 8081).
+  - Anonymous FTP login allowed.
+  - SMBv1 still accepted.
+  - Ports the router opened to the internet through UPnP, with the device
+    that asked for each one.
+  - A device other than the router answering DNS queries.
+  - Outdated server software seen in banners (OpenSSH < 8.0, Dropbear
+    < 2020, vsFTPd 2.3.4, ProFTPD < 1.3.6, Apache 2.2, IIS < 8).
+  - Possible ARP spoofing: the router's MAC changed since the previous scan
+    of the same range, or one MAC answers for several IPs.
+- Findings are translated in all five languages and count toward the risk
+  score, the Overview and the reports.
+- Command line: `--no-checks` skips them.
+
 ## 4.2.0
 
 - **Live language switch.** *Settings › Language* re-labels the whole window

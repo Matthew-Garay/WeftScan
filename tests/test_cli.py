@@ -11,6 +11,7 @@ import socket
 import tempfile
 import threading
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from weftscan import cli
@@ -45,6 +46,12 @@ def _devices():
 
 
 class Cli(unittest.TestCase):
+
+    def setUp(self):
+        # The fake scanner's 10.0.0.x hosts must never be probed for real.
+        patcher = mock.patch.object(cli, "run_checks")
+        self.run_checks = patcher.start()
+        self.addCleanup(patcher.stop)
 
     def _run(self, *argv, devices=None):
         out, err = io.StringIO(), io.StringIO()
@@ -113,6 +120,12 @@ class Cli(unittest.TestCase):
             self.assertIn("10.0.0.9", csv_path.read_text(encoding="utf-8-sig"))
             data = json.loads(json_path.read_text(encoding="utf-8"))
             self.assertEqual(data["device_count"], 3)
+
+    def test_checks_run_unless_disabled(self):
+        self._run("10.0.0.0/30", "-q")
+        self.assertEqual(self.run_checks.call_count, 1)
+        self._run("10.0.0.0/30", "-q", "--no-checks")
+        self.assertEqual(self.run_checks.call_count, 1)
 
     def test_list_profiles(self):
         code, out, _err, _scanner = self._run("--list-profiles")

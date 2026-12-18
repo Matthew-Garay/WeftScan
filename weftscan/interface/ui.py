@@ -56,6 +56,7 @@ from ..actions.menu import (
     remote_power_async,
     wake_device,
 )
+from ..analysis.checks import run_checks
 from ..analysis.exposure import exposure_findings, exposure_score
 from ..core.models import APP_NAME, APP_VERSION, Device, ScannerEvent
 from ..core.network import NetworkScanner
@@ -113,7 +114,9 @@ PHASE_DEVICE = "Device"
 PHASE_FINISHED = "Finished"
 PHASE_CANCELLED = "Cancelled"
 PHASE_ERROR = "Error"
-PROGRESS_PHASES = ("Discovery", "Ports", "Models", "Fingerprint")
+#: Emitted by the window's own scan worker after the engine, not by core/network.py.
+PHASE_CHECKS = "Checks"
+PROGRESS_PHASES = ("Discovery", "Ports", "Models", "Fingerprint", PHASE_CHECKS)
 
 #: Posted by the UI's own worker wrapper once the scan thread has exited.
 WORKER_DONE = "_worker_done"
@@ -123,6 +126,7 @@ PHASE_TEXT = {
     "Ports": "Scanning ports",
     "Models": "Identifying devices",
     "Fingerprint": "Fingerprinting operating systems",
+    "Checks": "Running security checks",
 }
 
 TIMEOUTS = ("0.2", "0.3", "0.5", "1.0", "2.0")
@@ -1017,14 +1021,29 @@ class ScannerApp(tk.Tk):
         )
         self._scan_thread.start()
 
+    def _previous_gateway_mac(self, gateway: str, target_range: str) -> str:
+        """The router's MAC in the previous complete scan of this same range."""
+        if not gateway or self.settings.last_scan_range != target_range:
+            return ""
+        return next((key for key, info in self.settings.last_scan.items()
+                     if info.get("ip") == gateway and ":" in key), "")
+
     def _run_scan(self, request, stop_event: threading.Event) -> None:
         """Worker thread body: never touches tkinter."""
         try:
             devices = self._scanner.scan(request, stop_event)
             for device in devices:
-                # Offline heuristics only: no extra traffic, just the ports found.
+                # Offline heuristics first: no extra traffic, just the ports found.
                 device.findings = exposure_findings(device)
                 device.risk_score = exposure_score(device)
+            if devices and not stop_event.is_set():
+                gateway = default_gateway()
+                run_checks(devices, gateway=gateway,
+                           previous_gateway_mac=self._previous_gateway_mac(
+                               gateway, request.target_range),
+                           stop=stop_event, progress=lambda done, total: self._events.put(
+                               ScannerEvent(PHASE_CHECKS, "", done, total)))
+            for device in devices:
                 self._events.put(ScannerEvent(PHASE_DEVICE, device=device))
         except Exception as exc:  # noqa: BLE001 - surface any engine failure
             logger.exception("scan failed")
@@ -1085,7 +1104,7 @@ class ScannerApp(tk.Tk):
         if self._stop_event.is_set():
             return
         text = tr(PHASE_TEXT.get(ev.phase, ev.phase))
-        if ev.phase == "Ports" and ev.total:
+        if ev.phase in ("Ports", PHASE_CHECKS) and ev.total:
             if str(self._progress.cget("mode")) != "determinate":
                 self._progress.stop()
                 self._progress.configure(mode="determinate", maximum=100)
