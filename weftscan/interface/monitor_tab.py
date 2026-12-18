@@ -11,18 +11,19 @@ from __future__ import annotations
 import queue
 import tkinter as tk
 from datetime import datetime
-from tkinter import messagebox, ttk
+from tkinter import filedialog, messagebox, ttk
 from typing import Callable, Sequence
 
 from ..core.devicetype import category_name
 from ..i18n import tr
-from ..nettools.monitor import STATUS_DOWN, STATUS_UP, Monitor
+from ..nettools.monitor import STATUS_DOWN, STATUS_UP, Monitor, export_csv
 from . import theme
 from .widgets import CheckBox, ip_key, scrolled, text_box
 
 COLUMNS: tuple[tuple[str, int], ...] = (
-    ("Host", 180), ("IP", 112), ("Status", 82), ("Last", 70), ("Average", 76),
-    ("Uptime", 70), ("Checks", 62), ("Lost", 56), ("Changed", 76),
+    ("Host", 170), ("IP", 108), ("Status", 78), ("Last", 64), ("Average", 70),
+    ("P95", 62), ("Jitter", 62), ("Uptime", 66), ("Checks", 60), ("Lost", 50),
+    ("Changed", 72),
 )
 INTERVALS = ("2", "5", "10", "30", "60")
 REFRESH_MS = 1000
@@ -221,6 +222,8 @@ class MonitorTab(ttk.Frame):
                    command=self._add_from_form).pack(side="left", padx=(theme.px(12), gap))
         ttk.Button(form, text=tr("Clear all"), style="Small.TButton",
                    command=self._clear).pack(side="right")
+        ttk.Button(form, text=tr("Export CSV"), style="Small.TButton",
+                   command=self._export_csv).pack(side="right", padx=(0, gap))
         ttk.Button(form, text=tr("Remove"), style="Small.TButton",
                    command=self._remove_selected).pack(side="right", padx=(0, gap))
 
@@ -332,6 +335,24 @@ class MonitorTab(ttk.Frame):
             self._log_line(tr("Monitoring started"))
             self._on_status(tr("Monitoring {0} hosts").format(len(self.monitor)))
 
+    def _export_csv(self) -> None:
+        rows = self.monitor.snapshot()
+        if not rows:
+            messagebox.showinfo(tr("Monitor"), tr("Add at least one host first."), parent=self)
+            return
+        target = filedialog.asksaveasfilename(
+            parent=self, title=tr("Export CSV"), defaultextension=".csv",
+            initialfile=f"weftscan_monitor_{datetime.now():%Y%m%d_%H%M}",
+            filetypes=[("CSV", "*.csv")])
+        if not target:
+            return
+        try:
+            written = export_csv(rows, target)
+        except OSError as exc:
+            messagebox.showerror(tr("Monitor"), tr("Could not save: {0}").format(exc), parent=self)
+            return
+        self._on_status(tr("Saved to {0}").format(written))
+
     def _remove_selected(self) -> None:
         for iid in self._tree.selection():
             self.monitor.remove(iid)
@@ -383,6 +404,8 @@ class MonitorTab(ttk.Frame):
                                    "Checking…" if row["checks"] < 3 else "Unstable")),
                 f"{row['latency']:.0f} ms" if row["latency"] is not None else "",
                 f"{row['avg']:.0f} ms" if row["avg"] is not None else "",
+                f"{row['p95']:.0f} ms" if row["p95"] is not None else "",
+                f"{row['jitter']:.0f} ms" if row["jitter"] is not None else "",
                 f"{row['uptime']:.1f}%", row["checks"], row["losses"],
                 row["last_change"] or "",
             )

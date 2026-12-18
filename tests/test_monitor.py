@@ -22,3 +22,39 @@ class MonitorReadouts(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LatencyMetrics(unittest.TestCase):
+    """p95 and jitter per watched host, and the CSV export of the table."""
+
+    def _host(self, *samples):
+        from weftscan.nettools.monitor import WatchedHost
+        host = WatchedHost(ip="10.0.0.5", label="NAS")
+        host.history.extend(samples)
+        return host
+
+    def test_p95_and_jitter_ignore_lost_checks(self):
+        snap = self._host(10.0, 20.0, None, 30.0, 40.0).snapshot()
+        self.assertEqual(snap["p95"], 40.0)          # nearest rank of 4 answers
+        self.assertEqual(snap["jitter"], 10.0)       # mean change between answers
+
+    def test_too_few_answers_leave_the_metrics_blank(self):
+        snap = self._host(None, 12.0, None).snapshot()
+        self.assertIsNone(snap["p95"])
+        self.assertIsNone(snap["jitter"])
+
+    def test_csv_export(self):
+        import csv
+        import tempfile
+        from pathlib import Path
+
+        from weftscan.nettools.monitor import export_csv
+        host = self._host(10.0, 20.0, 30.0)
+        host.checks, host.losses, host.status = 4, 1, "up"
+        with tempfile.TemporaryDirectory() as folder:
+            path = export_csv([host.snapshot()], Path(folder) / "monitor.csv")
+            rows = list(csv.reader(path.open(encoding="utf-8-sig")))
+        self.assertEqual(rows[0], ["ip", "label", "status", "last_ms", "avg_ms", "p95_ms",
+                                   "jitter_ms", "min_ms", "max_ms", "uptime_pct", "checks", "lost"])
+        self.assertEqual(rows[1][:2] + rows[1][5:7] + rows[1][9:], ["10.0.0.5", "NAS", "30.0", "10.0",
+                                                                    "75.0", "4", "1"])

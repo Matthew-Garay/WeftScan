@@ -14,12 +14,15 @@ users. Either way the measurement is a real round trip.
 from __future__ import annotations
 
 import asyncio
+import csv
 import importlib
+import math
 import threading
 import time
 from collections import deque
 from dataclasses import dataclass, field
 from datetime import datetime
+from pathlib import Path
 
 from ..core.utils import is_elevated
 from ..i18n import tr
@@ -179,6 +182,22 @@ class WatchedHost:
         return round(sum(samples) / len(samples), 1) if samples else None
 
     @property
+    def p95_latency(self) -> float | None:
+        """95th percentile (nearest rank) of the answered probes; needs two answers."""
+        samples = sorted(v for v in self.history if v is not None)
+        if len(samples) < 2:
+            return None
+        return round(samples[math.ceil(0.95 * len(samples)) - 1], 1)
+
+    @property
+    def jitter(self) -> float | None:
+        """Mean change between consecutive answers; lost probes are skipped."""
+        samples = [v for v in self.history if v is not None]
+        if len(samples) < 2:
+            return None
+        return round(sum(abs(b - a) for a, b in zip(samples, samples[1:])) / (len(samples) - 1), 1)
+
+    @property
     def display(self) -> str:
         return self.label or self.ip
 
@@ -188,6 +207,7 @@ class WatchedHost:
             "ip": self.ip, "label": self.label, "port": self.port,
             "status": self.status, "latency": self.last_latency,
             "avg": self.avg_latency, "uptime": self.uptime,
+            "p95": self.p95_latency, "jitter": self.jitter,
             "min": self.min_latency, "max": self.max_latency,
             "losses": self.losses, "checks": self.checks,
             "last_change": self.last_change, "since": self.started,
@@ -439,3 +459,20 @@ class Monitor:
 
     def _emit(self, event: MonitorEvent) -> None:
         self._queue.put(event)
+
+#: CSV columns of :func:`export_csv` and the snapshot key each one reads.
+CSV_COLUMNS = (("ip", "ip"), ("label", "label"), ("status", "status"),
+               ("last_ms", "latency"), ("avg_ms", "avg"), ("p95_ms", "p95"),
+               ("jitter_ms", "jitter"), ("min_ms", "min"), ("max_ms", "max"),
+               ("uptime_pct", "uptime"), ("checks", "checks"), ("lost", "losses"))
+
+
+def export_csv(rows: list[dict], path: Path) -> Path:
+    """Write monitor snapshots as CSV (UTF-8 with BOM, so Excel opens it as such)."""
+    path = Path(path).with_suffix(".csv")
+    with path.open("w", newline="", encoding="utf-8-sig") as handle:
+        writer = csv.writer(handle)
+        writer.writerow([name for name, _key in CSV_COLUMNS])
+        for row in rows:
+            writer.writerow(["" if row.get(key) is None else row[key] for _name, key in CSV_COLUMNS])
+    return path
