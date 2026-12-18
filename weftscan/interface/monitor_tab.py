@@ -138,17 +138,41 @@ class MonitorTab(ttk.Frame):
 
     def __init__(self, master, icons: theme.Icons,
                  on_status: Callable[[str], None] | None = None,
-                 devices: DeviceSource | None = None):
+                 devices: DeviceSource | None = None, state: dict | None = None):
+        """``state`` comes from a previous tab's :meth:`handover`: same engine, same log."""
         super().__init__(master)
         self._icons = icons
         self._on_status = on_status or (lambda _text: None)
         self._devices = devices or (lambda: ())
-        self._events: queue.Queue = queue.Queue()
-        self.monitor = Monitor(self._events)
-        #: ip -> device category, so rows show the same icon as the scan.
-        self._categories: dict[str, str] = {}
+        if state:
+            self._events, self.monitor = state["events"], state["monitor"]
+            self._categories: dict[str, str] = state["categories"]
+        else:
+            self._events: queue.Queue = queue.Queue()
+            self.monitor = Monitor(self._events)
+            #: ip -> device category, so rows show the same icon as the scan.
+            self._categories = {}
         self._build()
+        if state:
+            self._interval.set(state["interval"])
+            (self._sound.select if state["sound"] else self._sound.deselect)()
+            self._log.configure(state="normal")
+            self._log.insert("end", state["log"])
+            self._log.configure(state="disabled")
+            if self.monitor.running:
+                self._toggle_btn.configure(text=tr("Stop monitoring"), style="TButton")
+            self._refresh_rows()
         self._job = self.after(REFRESH_MS, self._refresh)
+
+    def handover(self) -> dict:
+        """Live state for a replacement tab; the engine keeps running."""
+        try:
+            self.after_cancel(self._job)
+        except (tk.TclError, ValueError):
+            pass
+        return {"monitor": self.monitor, "events": self._events,
+                "categories": self._categories, "log": self._log.get("1.0", "end-1c"),
+                "sound": self._sound.get(), "interval": self._interval.get()}
 
     def _build(self) -> None:
         self.columnconfigure(0, weight=1)
