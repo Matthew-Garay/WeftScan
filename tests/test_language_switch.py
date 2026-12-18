@@ -62,5 +62,29 @@ class MonitorHandover(TabTestCase):
             new.shutdown()
 
 
+class ToolsHandover(TabTestCase):
+
+    def test_running_tool_reports_to_the_new_tab(self):
+        from weftscan.nettools.tools import ToolResult
+
+        old = ToolsTab(self.root)
+        old.select_tool("Subnet calculator")
+        old._write("earlier output\n")
+        old._running = True                       # a tool still working in its thread
+        state = old.handover()
+        old.destroy()
+
+        new = ToolsTab(self.root, state=state)
+        self.assertEqual(new._tool.name, "Subnet calculator")
+        self.assertTrue(new.running)
+        self.assertIn("earlier output", new.console_text())
+        tool = new._tool
+        state["results"].put((tool, ToolResult(name=tool.name, output="late result"), 0.1))
+        new._poll()
+        self.assertIn("late result", new.console_text())
+        self.assertFalse(new.running)
+        new.destroy()
+
+
 if __name__ == "__main__":
     unittest.main()

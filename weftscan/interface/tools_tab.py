@@ -145,16 +145,29 @@ class ToolsTab(ttk.Frame):
 
     POLL_MS = 120
 
-    def __init__(self, master, on_status: Callable[[str], None] | None = None):
+    def __init__(self, master, on_status: Callable[[str], None] | None = None,
+                 state: dict | None = None):
+        """``state`` comes from a previous tab's :meth:`handover`."""
         super().__init__(master)
         self._on_status = on_status or (lambda _text: None)
-        self._results: queue.Queue = queue.Queue()
+        # A tool still running reports through this queue, so it moves with the tab.
+        self._results: queue.Queue = state["results"] if state else queue.Queue()
         self._running = False
         self._tool: Tool = TOOLS[0]
         self._inputs: dict[str, ttk.Entry | ttk.Combobox] = {}
         self._build()
-        self.select_tool(TOOLS[0].name)
+        self.select_tool(state["tool"] if state else TOOLS[0].name)
+        if state:
+            self._write(state["output"])
+            if state["running"]:
+                self._running = True
+                self._run_btn.state(["disabled"])
         self._job = self.after(self.POLL_MS, self._poll)
+
+    def handover(self) -> dict:
+        """Live state for a replacement tab (chosen tool, output, a tool in flight)."""
+        return {"tool": self._tool.name, "output": self._console.get("1.0", "end-1c"),
+                "results": self._results, "running": self._running}
 
     # -- layout -------------------------------------------------------------- #
     def _build(self) -> None:
