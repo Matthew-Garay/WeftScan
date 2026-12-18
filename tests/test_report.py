@@ -47,6 +47,18 @@ class Reports(unittest.TestCase):
                 encoding="utf-8")
         self.assertIn('<b>1</b><span>Open ports</span>', text)
 
+    def test_statistics_section(self):
+        printer = Device(ip_address="10.0.0.7", category="printer",
+                         open_ports=[Port(9100, "open"), Port(80, "open")])
+        with tempfile.TemporaryDirectory() as folder:
+            text = report.build_html(self.devices + [printer], Path(folder, "r.html")).read_text(
+                encoding="utf-8")
+            pdf = report.build_pdf(self.devices + [printer], Path(folder, "r.pdf")).read_bytes()
+        self.assertIn("<h3>Devices by type</h3>", text)
+        self.assertIn("<h3>Most exposed services</h3>", text)
+        self.assertIn("<td>80 HTTP</td><td>2</td>", text)          # both devices serve web
+        self.assertIn(b"Most exposed services", pdf)
+
     def test_table_headings_follow_the_interface_language(self):
         i18n.set_language("es")
         with tempfile.TemporaryDirectory() as folder:

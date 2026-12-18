@@ -17,7 +17,9 @@ from datetime import datetime
 from pathlib import Path
 
 from .. import i18n
-from ..core.models import Device
+from ..core.devicetype import category_name
+from ..core.models import KNOWN_SERVICES, Device
+from .stats import network_stats
 
 # ---------------------------------------------------------------------------
 # PDF primitives
@@ -241,6 +243,18 @@ _DEVICE_COLUMNS = (
 )
 
 
+def _breakdowns(devices: list[Device]) -> list[tuple[str, list[tuple[str, int]]]]:
+    """(title, [(label, count)]) of the statistics both report formats show."""
+    stats = network_stats(devices)
+    return [
+        (i18n.tr("Devices by type"),
+         [(i18n.tr(category_name(key)), count) for key, count in stats.by_category]),
+        (i18n.tr("Most exposed services"),
+         [(f"{port} {KNOWN_SERVICES.get(port, '')}".strip(), count)
+          for port, count in stats.top_ports]),
+    ]
+
+
 def _fit(value: str, width: int, mono: bool) -> str:
     """Truncate to the column width, in approximate glyph units."""
     # Courier is fixed at 0.6 em, Helvetica averages near 0.5 em.
@@ -321,8 +335,15 @@ def build_pdf(
         writer.text(tx + 8, y - 12, str(value), HELVETICA_BOLD, 15, *ink)
         writer.text(tx + 8, y - 24, caption.upper(), HELVETICA, 7, *soft)
 
+    # -- statistics: one line per breakdown ------------------------------
+    y -= 48
+    for title, items in _breakdowns(devices):
+        line = f"{title}: " + ", ".join(f"{label} {count}" for label, count in items[:8])
+        writer.text(MARGIN_X, y, _fit(line, PAGE_WIDTH - MARGIN_X * 2, False), HELVETICA, 8, *soft)
+        y -= 12
+
     # -- device table ---------------------------------------------------
-    y -= 52
+    y -= 14
     writer.text(MARGIN_X, y, i18n.t("report.inventory"), HELVETICA_BOLD, 12, *ink)
     y -= 8
     y = _draw_table(writer, devices, y, brand, zebra, ink, soft)
@@ -418,6 +439,9 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
   h1 {{ font-size: 22px; margin: 0 0 2px; }}
   .sub {{ color: {muted}; font-size: 12px; margin-bottom: 18px; }}
   .kpis {{ display: flex; gap: 10px; margin-bottom: 22px; }}
+  .stats {{ display: flex; gap: 10px; }}
+  .stats section {{ flex: 1; }}
+  h3 {{ font-size: 13px; margin: 0 0 6px; }}
   .kpi {{ flex: 1; background: {surface}; border: 1px solid {border};
           border-radius: 6px; padding: 12px 14px; }}
   .kpi b {{ display: block; font-size: 22px; }}
@@ -441,7 +465,7 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
 <h1>WeftScan</h1>
 <div class="sub">{subtitle} &middot; {generated}{range}{vpn_line}</div>
 <div class="kpis">{kpis}</div>
-<h2>{inventory_title}</h2>
+{stats}<h2>{inventory_title}</h2>
 <table>
 <thead><tr>{headings}</tr></thead>
 <tbody>{device_rows}</tbody>
@@ -500,7 +524,13 @@ def build_html(
         )
     )
 
+    stats_html = '<div class="stats">' + "".join(
+        f"<section><h3>{esc(title)}</h3><table><tbody>"
+        + "".join(f"<tr><td>{esc(label)}</td><td>{count}</td></tr>" for label, count in items)
+        + "</tbody></table></section>"
+        for title, items in _breakdowns(devices)) + "</div>"
     document = _HTML_TEMPLATE.format(
+        stats=stats_html,
         headings="".join(f"<th>{esc(i18n.tr(title))}</th>" for title in (
             "IP", "Status", "Hostname", "MAC", "Vendor", "Model", "Type", "VPN", "Ports")),
         lang=i18n.get_language(),

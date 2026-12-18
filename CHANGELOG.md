@@ -1,5 +1,20 @@
 # Changelog
 
+## 4.2.0
+
+- **Live language switch.** *Settings › Language* re-labels the whole window
+  at once, with no restart: results, selection, range, search, options, the
+  open page, Tools output (even a tool still running) and the Monitor, which
+  keeps running, all survive. During a scan the change waits for its end.
+- **Overview page** with the network in numbers: devices, open ports, at
+  risk, new and gone; bar charts by type, vendor, risk level and most exposed
+  services; and devices per scan over the history, with hover read-out.
+- **Scan history:** every complete scan is saved to `~/.weftscan/history/`
+  (newest 200, same format as *File › Save results*).
+- **Monitor metrics:** p95 and jitter per watched host, and *Export CSV*.
+- **Reports** gain a statistics section (devices by type, most exposed
+  services) in HTML and PDF.
+
 ## 4.1.5
 
 - **Remote shut down / restart work.** The target was sent to `shutdown /m`

@@ -10,6 +10,8 @@ WeftScan is a free, open-source network scanner and security audit for Windows, 
 
 ![Devices view showing a sample office network](docs/screenshots/devices.png)
 
+![Overview page with statistics of the same sample network](docs/screenshots/overview.png)
+
 ## A. Project Title and Executive Summary
 
 WeftScan is a Windows desktop application that scans the local network, discovers connected devices, works out what each one is (computer, phone, printer, camera, TV, router...), checks open TCP ports, identifies models and operating systems, and audits each device's security posture. It also bundles everyday network diagnostics (ping, traceroute, DNS, WHOIS, TLS, subnet maths…) and a continuous host monitor. The problem it solves is giving visibility over the devices on a local network without installing complex tools or running a server. Its technological scope is local execution on Windows with Python 3.10+, with no data sent to external servers.
@@ -27,13 +29,14 @@ The program follows a layered architecture where each layer only imports from th
 - **Automatic range:** the app detects the network you are on and keeps the range up to date when you move to another network; a range you type yourself is kept.
 - **Scan options:** network adapter selector, timeout, thread count, hostname resolution and model identification toggles.
 - **Results:** sortable, multi-select grid with name, IP, type, **brand & model**, open ports, risk and MAC (Ctrl+C copies rows for Excel) where each device expands to its services and **shared folders**, plus a details panel with everything known about the device (including serial number, firmware and admin page when it announces them), what it announced, its services and its security findings.
+- **Overview page:** the network in numbers: devices, open ports, at risk, new and gone; bars by device type, vendor, risk level and most exposed services; and the number of devices per scan over the scan history (every complete scan is kept in `~/.weftscan/history/`, newest 200).
 - **Change detection:** devices never seen before are flagged **NEW**, devices that stopped answering are listed as **gone** (Ctrl+D), and an optional **auto-rescan** (every 5-60 min) alerts you when something changes.
 - **Your own names:** give any device a custom name and a note (F2); they follow its MAC address even when its IP changes. Favorites (★) are remembered between sessions.
 - **Command line:** scan without the window and export to CSV/JSON, e.g. for scheduled tasks (see below).
 - **Device actions (right-click or the Actions menu):** open with HTTP, HTTPS, FTP, Remote Desktop, SSH or shared folders; rescan, scan its /24 subnet, full 1-65535 port scan, ping, traceroute, TLS certificate, HTTP security headers; **power: Wake-on-LAN, remote shut down / restart / cancel** of Windows PCs; rename, favorites, copy. Several selected devices can be rescanned, woken or copied at once.
 - **Tools tab:** Ping, Traceroute, Port check, Wake-on-LAN, DNS lookup, Reverse DNS, DNS summary, Mail security (SPF/DMARC/MX), Zone transfer, WHOIS, TLS certificate, HTTP headers, Subnet calculator, Subnet split, IP-in-network, Network adapters, ARP table, Listening ports and Local exposure.
-- **Monitor tab:** continuous reachability checks with a summary line, latency, uptime and loss statistics, a latency chart of the selected host, one-click *Watch all scanned devices*, an event log and an alert sound when a host goes down.
-- **Files:** save results as CSV or JSON, **reopen saved JSON results** later (File › Open results), and HTML / PDF security reports.
+- **Monitor tab:** continuous reachability checks with a summary line, latency, uptime and loss statistics, p95 and jitter per host, a latency chart of the selected host, CSV export, one-click *Watch all scanned devices*, an event log and an alert sound when a host goes down.
+- **Files:** save results as CSV or JSON, **reopen saved JSON results** later (File › Open results), and HTML / PDF security reports with a statistics section.
 - **Languages:** English, Español, Português, Français and Deutsch (*Settings › Language*, applied at once without restarting); security reports follow the chosen language. Diagnostic tool output stays in English.
 - Remembers window size and position, recent address ranges and options; keyboard shortcuts for every main action.
 - No persistent database and no network protocol of its own beyond local scanning; preferences live in `~/.weftscan/settings.json`.
