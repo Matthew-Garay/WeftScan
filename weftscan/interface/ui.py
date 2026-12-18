@@ -170,6 +170,11 @@ class ScannerApp(tk.Tk):
         self._outcome = ""
         self._after_jobs: list[str] = []
         self._options_visible = False
+        #: A language chosen during a scan, applied when the scan ends.
+        self._language_pending = False
+        #: Live state the Tools and Monitor pages hand to their rebuilt selves.
+        self._tools_state: dict | None = None
+        self._monitor_state: dict | None = None
         #: Devices of the previous scan of this range that did not answer now.
         self._gone: list[dict] = []
         self._auto_job: str | None = None
@@ -518,13 +523,14 @@ class ScannerApp(tk.Tk):
         self._build_favorites_tab(favs_view)
 
         pad = theme.px(16)
-        self._tools = ToolsTab(tools_view, on_status=self._set_status)
+        self._tools = ToolsTab(tools_view, on_status=self._set_status, state=self._tools_state)
         self._tools.pack(fill="both", expand=True, padx=pad, pady=(pad, theme.px(10)))
         self._monitor = MonitorTab(
             monitor_view, self.icons, on_status=self._set_status,
             devices=lambda: [(ip, self._label_for(d).get("name") or d.hostname, d.category)
                              for ip, d in sorted(self._devices.items(),
-                                                 key=lambda item: ip_key(item[0]))])
+                                                 key=lambda item: ip_key(item[0]))],
+            state=self._monitor_state)
         self._monitor.pack(fill="both", expand=True, padx=pad, pady=(pad, theme.px(10)))
 
         ttk.Frame(self, style="Rule.TFrame", height=1).grid(row=4, column=0, sticky="ew")
@@ -1127,6 +1133,8 @@ class ScannerApp(tk.Tk):
             status += tr("; next scan at {0:%H:%M}").format(
                 datetime.fromtimestamp(self._auto_due))
         self._set_status(status)
+        if self._language_pending:
+            self._apply_language()
 
     def _mark_new_devices(self) -> None:
         """Flag devices never seen in an earlier scan (by MAC, else IP)."""
@@ -1723,26 +1731,61 @@ class ScannerApp(tk.Tk):
             self.destroy()
 
     def _change_language(self) -> None:
-        """Save the new language and offer to restart, which is when it applies."""
+        """Save the new language and apply it now, or when the running scan ends."""
         code = self._language_var.get()
-        if code == self.settings.language:
+        if code == self.settings.language and not self._language_pending:
             return
         self.settings.language = code
         self.settings.save()
-        if not messagebox.askyesno(APP_NAME, tr("Restart WeftScan now to use the new language?"),
-                                   parent=self):
+        if self._scanning:
+            # Rebuilding mid-scan would recreate the progress bar and buttons
+            # the scan is driving; a sweep takes seconds, so wait for it.
+            self._language_pending = True
+            self._set_status(tr("The new language will apply when the scan ends"))
             return
-        command = ([sys.executable] if getattr(sys, "frozen", False)
-                   else [sys.executable, "-m", "weftscan.main"])
-        try:
-            # Frozen: the code folder is the exe's temp unpack dir, which must not
-            # stay the new process's cwd or the old one cannot delete it on exit.
-            cwd = None if getattr(sys, "frozen", False) else str(Path(__file__).resolve().parents[2])
-            subprocess.Popen(command, cwd=cwd)
-        except OSError as exc:
-            messagebox.showerror(APP_NAME, tr("Could not restart: {0}").format(exc), parent=self)
-            return
-        self.destroy()
+        self._apply_language()
+
+    def _apply_language(self) -> None:
+        """Rebuild every widget in the chosen language, keeping all state.
+
+        The data lives on the window (devices, queues, scan engine, polling
+        loop) and survives; only widgets are destroyed. The build methods
+        already pass every text through tr(), so building again translates.
+        """
+        self._language_pending = False
+        i18n.set_language(self.settings.language)
+        self._save_options()
+        page = self._tabview._current
+        range_text, search = self._range_entry.get(), self._filter_entry.get()
+        selected = self._tree.get_selected_ips()
+        status = self._status_label.cget("text")
+        options_visible = self._options_visible
+        tools, monitor = self._tools.handover(), self._monitor.handover()
+        self._monitor_state, self._tools_state = monitor, tools
+
+        for child in self.winfo_children():
+            child.destroy()
+        self._build_menu_bar()
+        self._build_layout()
+        self._monitor_state = self._tools_state = None
+
+        self._load_options()
+        self._range_entry.set(range_text)
+        self._preview_range()
+        self._filter_entry.insert(0, search)
+        self._toggle_options(options_visible)
+        self._reset_map(self._last_range)
+        for device in list(self._devices.values()):
+            self._on_device_event(device)
+        self._tree.set_marks(self._favorites, self._new_devices, self._aliases())
+        self._apply_filter()
+        self._refresh_map_states()
+        self._update_summary()
+        self._refresh_favorites()
+        for ip in selected[:1]:
+            self._tree.select(ip)
+        self._tabview.set(page)
+        self._set_status(status)
 
     def _show_about(self) -> None:
         messagebox.showinfo(

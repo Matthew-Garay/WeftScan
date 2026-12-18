@@ -34,7 +34,7 @@ The program follows a layered architecture where each layer only imports from th
 - **Tools tab:** Ping, Traceroute, Port check, Wake-on-LAN, DNS lookup, Reverse DNS, DNS summary, Mail security (SPF/DMARC/MX), Zone transfer, WHOIS, TLS certificate, HTTP headers, Subnet calculator, Subnet split, IP-in-network, Network adapters, ARP table, Listening ports and Local exposure.
 - **Monitor tab:** continuous reachability checks with a summary line, latency, uptime and loss statistics, a latency chart of the selected host, one-click *Watch all scanned devices*, an event log and an alert sound when a host goes down.
 - **Files:** save results as CSV or JSON, **reopen saved JSON results** later (File › Open results), and HTML / PDF security reports.
-- **Languages:** English, Español, Português, Français and Deutsch (*Settings › Language*); security reports follow the chosen language. Diagnostic tool output stays in English.
+- **Languages:** English, Español, Português, Français and Deutsch (*Settings › Language*, applied at once without restarting); security reports follow the chosen language. Diagnostic tool output stays in English.
 - Remembers window size and position, recent address ranges and options; keyboard shortcuts for every main action.
 - No persistent database and no network protocol of its own beyond local scanning; preferences live in `~/.weftscan/settings.json`.
 - Responsible use: the tool probes other machines and must only be used with permission.
