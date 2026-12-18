@@ -267,6 +267,13 @@ def nav_tools(p: Pen):
     p.line((42, 11), (42, 22), (53, 22))
 
 
+def nav_overview(p: Pen):
+    """Three bars on a baseline: the statistics page."""
+    p.line((8, 54), (56, 54))
+    for x0, top in ((12, 34), (27, 16), (42, 26)):
+        p.rect(x0, top, x0 + 10, 54, r=2)
+
+
 def nav_monitor(p: Pen):
     p.line((5, 34), (18, 34), (24, 18), (34, 50), (41, 28), (46, 34), (59, 34))
 
@@ -309,7 +316,7 @@ def service(p: Pen):
 INTERFACE = {
     "folder": folder, "service": service,
     "nav_devices": nav_devices, "nav_favorites": nav_favorites, "nav_tools": nav_tools,
-    "nav_monitor": nav_monitor, "scan": tool_scan, "stop": tool_stop,
+    "nav_monitor": nav_monitor, "nav_overview": nav_overview, "scan": tool_scan, "stop": tool_stop,
     "options": tool_options, "export": tool_export, "report": tool_report,
 }
 

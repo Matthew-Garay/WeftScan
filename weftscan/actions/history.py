@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Iterable
 
@@ -39,6 +39,10 @@ def save_scan(devices: Iterable[Device], session: dict, folder: Path | None = No
     """Write one scan to the history and drop the oldest files beyond ``keep``."""
     folder = folder or HISTORY_DIR
     when = when or datetime.now()
+    # Two scans in the same second must not overwrite each other; a later
+    # stamp keeps the files in the order they were taken.
+    while (folder / f"scan-{when.strftime(_STAMP)}.json").exists():
+        when += timedelta(seconds=1)
     path = export_json(devices, folder / f"scan-{when.strftime(_STAMP)}.json", extra=session)
     for old in sorted(folder.glob("scan-*.json"))[:-keep]:
         try:

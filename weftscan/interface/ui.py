@@ -47,7 +47,7 @@ from ..i18n import tr
 from .. import i18n
 from ..actions.exporter import export as export_devices
 from ..actions.exporter import load_json
-from ..actions.history import save_scan
+from ..actions.history import load_history, save_scan
 from ..actions.menu import (
     best_web_port,
     open_ftp,
@@ -70,6 +70,7 @@ from ..nettools import tools as nettools
 from ..nettools.profiles import CUSTOM, PROFILES, get_profile, parse_ports
 from . import theme
 from .monitor_tab import MonitorTab
+from .overview_tab import OverviewTab
 from . import settings as settings_module
 from .settings import Settings
 from .tools_tab import ToolsTab
@@ -134,6 +135,7 @@ TAB_SCANNER = "Devices"
 TAB_FAVORITES = "Favorites"
 TAB_TOOLS = "Tools"
 TAB_MONITOR = "Monitor"
+TAB_OVERVIEW = "Overview"
 
 SMB_PORTS = {139, 445}
 WINDOWS_PORTS = {135, 139, 445, 3389}
@@ -196,6 +198,7 @@ class ScannerApp(tk.Tk):
         self._build_layout()
         self._load_options()
         self._refresh_favorites()
+        self._refresh_overview()
         self._update_summary()
         self._tree.set_empty_message(tr(
             "No results yet.\nPress Scan (F5) to look for devices on your network."))
@@ -516,6 +519,7 @@ class ScannerApp(tk.Tk):
         ttk.Frame(body, style="Rule.TFrame", width=1).grid(row=0, column=1, sticky="ns")
 
         devices_view = self._tabview.add_tab(TAB_SCANNER, "nav_devices")
+        overview_view = self._tabview.add_tab(TAB_OVERVIEW, "nav_overview")
         favs_view = self._tabview.add_tab(TAB_FAVORITES, "nav_favorites")
         tools_view = self._tabview.add_tab(TAB_TOOLS, "nav_tools")
         monitor_view = self._tabview.add_tab(TAB_MONITOR, "nav_monitor")
@@ -525,6 +529,8 @@ class ScannerApp(tk.Tk):
         self._build_favorites_tab(favs_view)
 
         pad = theme.px(16)
+        self._overview = OverviewTab(overview_view, self.icons)
+        self._overview.pack(fill="both", expand=True, padx=pad, pady=(pad, theme.px(10)))
         self._tools = ToolsTab(tools_view, on_status=self._set_status, state=self._tools_state)
         self._tools.pack(fill="both", expand=True, padx=pad, pady=(pad, theme.px(10)))
         self._monitor = MonitorTab(
@@ -1136,8 +1142,18 @@ class ScannerApp(tk.Tk):
             status += tr("; next scan at {0:%H:%M}").format(
                 datetime.fromtimestamp(self._auto_due))
         self._set_status(status)
+        self._refresh_overview()
         if self._language_pending:
             self._apply_language()
+
+    def _refresh_overview(self) -> None:
+        """Redraw the Overview from the results on screen and the saved history."""
+        try:
+            history = load_history(folder=self._history_dir())
+        except OSError:
+            history = []
+        self._overview.show(self._sorted_devices(), history, new=len(self._new_devices),
+                            gone=len(self._gone), scanned=self._last_range)
 
     def _history_dir(self) -> Path:
         """Next to the settings file, so tests that redirect one redirect both."""
@@ -1698,6 +1714,7 @@ class ScannerApp(tk.Tk):
                          + (f" (saved {when})" if when else ""))
         self._update_summary()
         self._refresh_favorites()
+        self._refresh_overview()
         return True
 
     def _report(self) -> None:
@@ -1798,6 +1815,7 @@ class ScannerApp(tk.Tk):
         self._refresh_map_states()
         self._update_summary()
         self._refresh_favorites()
+        self._refresh_overview()
         for ip in selected[:1]:
             self._tree.select(ip)
         self._tabview.set(page)

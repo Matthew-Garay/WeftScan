@@ -47,6 +47,12 @@ class History(unittest.TestCase):
         names = sorted(p.name for p in self.folder.glob("scan-*.json"))
         self.assertEqual(names, [f"scan-20261217-09{m:02d}00.json" for m in (2, 3, 4)])
 
+    def test_two_scans_in_the_same_second_are_both_kept(self):
+        when = datetime(2026, 12, 17, 9, 0, 0)
+        history.save_scan(_devices(1), {}, folder=self.folder, when=when)
+        history.save_scan(_devices(2), {}, folder=self.folder, when=when)
+        self.assertEqual([s.total for s in history.load_history(folder=self.folder)], [1, 2])
+
     def test_unreadable_files_are_skipped(self):
         history.save_scan(_devices(2), {}, folder=self.folder, when=datetime(2026, 12, 17, 9, 0))
         (self.folder / "scan-20261217-100000.json").write_text("{broken", encoding="utf-8")

@@ -170,6 +170,9 @@ def setup_style(root: tk.Misc) -> ttk.Style:
     style.configure("PaperWarn.TLabel", background=p.paper, foreground=p.danger)
     style.configure("Title.TLabel", background=p.paper, font=_brand_font(root, TITLE_SIZE))
     style.configure("Subtitle.TLabel", background=p.paper, font=SUBTITLE_FONT)
+    # Big figures on the Overview tiles.
+    style.configure("Kpi.TLabel", background=p.paper, foreground=p.ink,
+                    font=(UI_FONT_BOLD[0], 20))
     style.configure("Brand.TLabel", background=p.paper, foreground=p.ink,
                     font=_brand_font(root, WORDMARK_SIZE))
     style.configure("Status.TLabel", background=p.chrome, foreground=p.ink_2,
