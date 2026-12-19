@@ -30,24 +30,19 @@ from __future__ import annotations
 
 import ctypes
 import dataclasses
-import ipaddress
 import logging
-import os
 import queue
-import subprocess
 import sys
 import threading
 import time
 import tkinter as tk
 from datetime import datetime
 from pathlib import Path
-from tkinter import filedialog, messagebox, ttk
+from tkinter import messagebox, ttk
 from typing import Callable
 
 from ..i18n import tr
 from .. import i18n
-from ..actions.exporter import export as export_devices
-from ..actions.exporter import load_json
 from ..actions.history import (
     compare_scans,
     device_identity,
@@ -56,17 +51,9 @@ from ..actions.history import (
     save_scan,
     scans,
 )
-from ..actions.menu import (
-    best_web_port,
-    open_ftp,
-    open_remote_desktop,
-    open_web,
-    remote_power_async,
-    wake_device,
-)
 from ..analysis.checks import run_checks
 from ..analysis.exposure import exposure_findings, exposure_score
-from ..core.models import APP_NAME, APP_VERSION, Device, ScannerEvent
+from ..core.models import APP_NAME, Device, ScannerEvent
 from ..core.network import NetworkScanner
 from ..core.utils import (
     default_gateway,
@@ -75,10 +62,12 @@ from ..core.utils import (
     local_network_hint,
     plan_targets,
 )
-from ..nettools import tools as nettools
 from ..nettools.profiles import CUSTOM, PROFILES, get_profile, parse_ports
 from . import theme
-from .compare_dialog import CompareDialog
+from .constants import APP_AUTHOR, TAB_FAVORITES, TAB_MONITOR, TAB_OVERVIEW, TAB_SCANNER, TAB_TOOLS
+from .device_actions import DeviceActionsMixin
+from .menus import MenusMixin
+from .reports import ReportsMixin
 from .theme import flash_taskbar
 from .monitor_tab import MonitorTab
 from .overview_tab import OverviewTab
@@ -107,8 +96,6 @@ __all__ = [
     "APP_NAME", "APP_AUTHOR", "ScannerApp", "launch",
     "TREE_COLUMNS", "device_row", "matches_filter",
 ]
-
-APP_AUTHOR = "Matthew Garay"
 
 WINDOW_SIZE = (1280, 760)
 WINDOW_MINIMUM = (900, 520)
@@ -145,17 +132,9 @@ AUTO_ADAPTER = "Automatic"
 #: Auto-rescan choices shown in the options strip -> minutes (0 = off).
 AUTO_RESCAN = {"Off": 0, "5 min": 5, "15 min": 15, "30 min": 30, "60 min": 60}
 
-TAB_SCANNER = "Devices"
-TAB_FAVORITES = "Favorites"
-TAB_TOOLS = "Tools"
-TAB_MONITOR = "Monitor"
-TAB_OVERVIEW = "Overview"
-
-SMB_PORTS = {139, 445}
-WINDOWS_PORTS = {135, 139, 445, 3389}
 
 
-class ScannerApp(tk.Tk):
+class ScannerApp(MenusMixin, DeviceActionsMixin, ReportsMixin, tk.Tk):
     """Main window."""
 
     def __init__(self, settings: Settings | None = None) -> None:
@@ -285,247 +264,6 @@ class ScannerApp(tk.Tk):
 
     def _set_status(self, text: str) -> None:
         self._status_label.configure(text=text)
-
-    # ------------------------------------------------------------------ #
-    # Menu bar
-    # ------------------------------------------------------------------ #
-    def _build_menu_bar(self) -> None:
-        bar = tk.Menu(self)
-        self.config(menu=bar)
-
-        m_file = tk.Menu(bar, tearoff=0)
-        m_file.add_command(label=tr("Scan"), accelerator="F5", command=self._on_scan_click)
-        m_file.add_command(label=tr("Stop"), accelerator="Esc", command=self._on_stop_click)
-        m_file.add_separator()
-        m_file.add_command(label=tr("Open results…"), accelerator="Ctrl+O",
-                           command=self._open_results)
-        m_file.add_command(label=tr("Save results as…"), accelerator="Ctrl+S",
-                           command=self._export)
-        m_file.add_command(label=tr("Security report…"), accelerator="Ctrl+P",
-                           command=self._report)
-        m_file.add_separator()
-        m_file.add_command(label=tr("Exit"), command=self.destroy)
-        bar.add_cascade(label=tr("File"), menu=m_file)
-
-        m_edit = tk.Menu(bar, tearoff=0)
-        m_edit.add_command(label=tr("Copy"), accelerator="Ctrl+C", command=self._copy_selected)
-        m_edit.add_command(label=tr("Select all"), accelerator="Ctrl+A", command=self._select_all)
-        m_edit.add_separator()
-        m_edit.add_command(label=tr("Find…"), accelerator="Ctrl+F", command=self._focus_filter)
-        m_edit.add_command(label=tr("Rename…"), accelerator="F2", command=self._rename_selected)
-        bar.add_cascade(label=tr("Edit"), menu=m_edit)
-
-        m_view = tk.Menu(bar, tearoff=0)
-        self._props_var = tk.BooleanVar(self, value=self.settings.show_properties)
-        m_view.add_checkbutton(label=tr("Details panel"), accelerator="F9",
-                               variable=self._props_var, command=self._apply_props_visibility)
-        self._options_var = tk.BooleanVar(self, value=False)
-        self._show_unseen_var = tk.BooleanVar(self, value=bool(self._ghosts))
-        m_view.add_checkbutton(label=tr("Show devices not seen in this scan"),
-                               variable=self._show_unseen_var, command=self._apply_unseen)
-        m_view.add_checkbutton(label=tr("Scan options"), accelerator="F8",
-                               variable=self._options_var,
-                               command=lambda: self._toggle_options(self._options_var.get()))
-        self._view_menu = m_view
-        m_view.add_separator()
-        m_view.add_command(label=tr("Expand all"), command=lambda: self._tree.expand_all(True))
-        m_view.add_command(label=tr("Collapse all"), command=lambda: self._tree.expand_all(False))
-        m_view.add_separator()
-        m_view.add_command(label=tr("Changes since last scan…"), accelerator="Ctrl+D",
-                           command=self._show_changes)
-        m_view.add_command(label=tr("Compare scans…"),
-                           command=lambda: CompareDialog(self, self._history_dir()))
-        bar.add_cascade(label=tr("View"), menu=m_view)
-
-        self._actions_menu = tk.Menu(bar, tearoff=0, postcommand=self._fill_actions_menu)
-        bar.add_cascade(label=tr("Actions"), menu=self._actions_menu)
-
-        m_tools = tk.Menu(bar, tearoff=0)
-        for label, tool, values in (
-            ("Ping default gateway", "Ping", lambda: {"host": default_gateway()}),
-            ("Traceroute to the Internet", "Traceroute", lambda: {"host": "8.8.8.8"}),
-            ("ARP table", "ARP table", dict),
-            ("Network adapters", "Network adapters", dict),
-            ("Listening ports on this PC", "Listening ports", dict),
-        ):
-            m_tools.add_command(label=tr(label),
-                                command=lambda t=tool, v=values: self._open_tool(t, v(), run=True))
-        m_tools.add_separator()
-        m_tools.add_command(label=tr("All tools"), accelerator="Ctrl+T",
-                            command=lambda: self._tabview.set(TAB_TOOLS))
-        m_tools.add_command(label=tr("Monitor"), accelerator="Ctrl+M",
-                            command=lambda: self._tabview.set(TAB_MONITOR))
-        bar.add_cascade(label=tr("Tools"), menu=m_tools)
-
-        m_cfg = tk.Menu(bar, tearoff=0)
-        m_cfg.add_command(label=tr("Detect my network range"), command=self._use_local_network)
-        m_cfg.add_command(label=tr("Clear address history"), command=self._clear_history)
-        m_cfg.add_command(label=tr("Forget known devices"), command=self._forget_known)
-        m_lang = tk.Menu(m_cfg, tearoff=0)
-        self._language_var = tk.StringVar(self, value=self.settings.language)
-        for code, name in i18n.LANGUAGES.items():
-            m_lang.add_radiobutton(label=name, value=code, variable=self._language_var,
-                                   command=self._change_language)
-        m_cfg.add_cascade(label=tr("Language"), menu=m_lang)
-        m_look = tk.Menu(m_cfg, tearoff=0)
-        self._appearance_var = tk.StringVar(self, value=self.settings.appearance)
-        for code, name in (("light", "Light"), ("dark", "Dark"), ("system", "Same as Windows")):
-            m_look.add_radiobutton(label=tr(name), value=code, variable=self._appearance_var,
-                                   command=self._change_appearance)
-        m_cfg.add_cascade(label=tr("Appearance"), menu=m_look)
-        if sys.platform == "win32" and not self._elevated:
-            m_cfg.add_separator()
-            m_cfg.add_command(label=tr("Restart as administrator"), command=self._restart_elevated)
-        bar.add_cascade(label=tr("Settings"), menu=m_cfg)
-
-        m_help = tk.Menu(bar, tearoff=0)
-        m_help.add_command(label=tr("Quick guide"), accelerator="F1", command=self._show_help)
-        m_help.add_command(label=tr("About {0}").format(APP_NAME), command=self._show_about)
-        bar.add_cascade(label=tr("Help"), menu=m_help)
-
-        for key, action in (
-            ("<F5>", self._on_scan_click), ("<Escape>", self._on_stop_click),
-            ("<Control-s>", self._export), ("<Control-p>", self._report),
-            ("<Control-o>", self._open_results),
-            ("<Control-r>", self._rescan_selected), ("<F1>", self._show_help),
-            ("<F8>", lambda: self._toggle_options(not self._options_visible)),
-            ("<F9>", self._toggle_detail),
-            ("<Control-f>", self._focus_filter),
-            ("<Control-d>", self._show_changes),
-            ("<F2>", self._rename_selected),
-            ("<Control-t>", lambda: self._tabview.set(TAB_TOOLS)),
-            ("<Control-m>", lambda: self._tabview.set(TAB_MONITOR)),
-        ):
-            self.bind(key, lambda _e, a=action: a())
-
-        self._context = tk.Menu(self, tearoff=0)
-
-    # ------------------------------------------------------------------ #
-    # Device menus (context menu and the Actions menu share one builder)
-    # ------------------------------------------------------------------ #
-    def _fill_actions_menu(self) -> None:
-        menu = self._actions_menu
-        menu.delete(0, tk.END)
-        ips = self._tree.get_selected_ips()
-        if not ips:
-            menu.add_command(label=tr("Select a device first"), state="disabled")
-            return
-        self._fill_device_menu(menu, ips)
-
-    def _show_context(self, ip: str, x: int, y: int) -> None:
-        ips = self._tree.get_selected_ips() or [ip]
-        if ip not in ips:
-            ips = [ip]
-        self._context.delete(0, tk.END)
-        self._fill_device_menu(self._context, ips)
-        try:
-            self._context.tk_popup(x, y)
-        finally:
-            self._context.grab_release()
-
-    def _fill_device_menu(self, menu: tk.Menu, ips: list[str]) -> None:
-        """Commands for one device, or bulk commands for several."""
-        devices = [self._devices[ip] for ip in ips if ip in self._devices]
-        if not devices:
-            return
-        if len(devices) > 1:
-            count = len(devices)
-            menu.add_command(label=tr("Rescan {0} devices").format(count),
-                             command=lambda: self._rescan_hosts([d.ip_address for d in devices]))
-            menu.add_command(label=tr("Wake-on-LAN ({0})").format(count),
-                             command=lambda: [self._wake(d.ip_address) for d in devices])
-            menu.add_command(label=tr("Add {0} to monitor").format(count),
-                             command=lambda: [self._monitor_host(d.ip_address) for d in devices])
-            menu.add_command(label=tr("Add {0} to favorites").format(count),
-                             command=lambda: self._add_favorites([d.ip_address for d in devices]))
-            menu.add_separator()
-            menu.add_command(label=tr("Copy {0} rows").format(count), accelerator="Ctrl+C",
-                             command=self._copy_selected)
-            menu.add_command(label=tr("Copy IP addresses"),
-                             command=lambda: self._copy("\n".join(d.ip_address for d in devices)))
-            return
-
-        dev = devices[0]
-        ip = dev.ip_address
-        ports = {p.number for p in open_ports(dev)}
-        web = best_web_port(dev)
-
-        def state(enabled: bool) -> str:
-            return "normal" if enabled else "disabled"
-
-        m_open = tk.Menu(menu, tearoff=0)
-        m_open.add_command(label=tr("HTTP"), state=state(bool(ports & {80, 8000, 8080, 5000})),
-                           command=lambda: open_web(ip, next(p for p in (80, 8080, 8000, 5000)
-                                                            if p in ports)))
-        m_open.add_command(label=tr("HTTPS"), state=state(bool(ports & {443, 8443})),
-                           command=lambda: open_web(ip, 443 if 443 in ports else 8443))
-        m_open.add_command(label=tr("FTP"), state=state(21 in ports), command=lambda: open_ftp(ip))
-        m_open.add_separator()
-        m_open.add_command(label=tr("Remote Desktop (RDP)"), state=state(3389 in ports),
-                           command=lambda: self._open_rdp(ip))
-        m_open.add_command(label=tr("SSH"), state=state(22 in ports),
-                           command=lambda: self._open_ssh(ip))
-        m_open.add_command(label=tr("Shared folders"), state=state(bool(ports & SMB_PORTS)),
-                           command=lambda: self._open_shares(ip))
-        menu.add_command(label=tr("Open"), accelerator="Enter", state=state(bool(web)),
-                         command=lambda: self._open_device_web(ip))
-        menu.add_cascade(label=tr("Open with"), menu=m_open)
-        menu.add_separator()
-
-        menu.add_command(label=tr("Rescan"), accelerator="Ctrl+R",
-                         command=lambda: self._rescan_host(ip))
-        menu.add_command(label=tr("Scan its subnet (/24)"), command=lambda: self._scan_subnet(ip))
-        m_tools = tk.Menu(menu, tearoff=0)
-        m_tools.add_command(label=tr("Ping"), command=lambda: self._open_tool(
-            "Ping", {"host": ip}, run=True))
-        m_tools.add_command(label=tr("Traceroute"), command=lambda: self._open_tool(
-            "Traceroute", {"host": ip}, run=True))
-        m_tools.add_command(label=tr("All ports (1-65535)"), command=lambda: self._open_tool(
-            "Port check", {"host": ip, "ports": "1-65535", "timeout": "0.3"}, run=True))
-        m_tools.add_command(label=tr("Shared folders"), state=state(bool(ports & SMB_PORTS)),
-                            command=lambda: self._open_tool(
-                                "Shared folders", {"host": ip}, run=True))
-        m_tools.add_command(label=tr("TLS certificate"), state=state(bool(ports & {443, 8443})),
-                            command=lambda: self._open_tool(
-                                "TLS certificate",
-                                {"host": ip, "port": "443" if 443 in ports else "8443"},
-                                run=True))
-        m_tools.add_command(label=tr("HTTP security headers"), state=state(bool(web)),
-                            command=lambda: self._open_tool(
-                                "HTTP headers",
-                                {"url": f"{'https' if web in (443, 8443) else 'http'}://{ip}"
-                                        + ("" if web in (80, 443) else f":{web}")},
-                                run=True))
-        menu.add_cascade(label=tr("Tools"), menu=m_tools)
-        menu.add_command(label=tr("Add to monitor"), command=lambda: self._monitor_host(ip))
-
-        m_power = tk.Menu(menu, tearoff=0)
-        windows = sys.platform == "win32" and bool(ports & WINDOWS_PORTS)
-        # One command at a time per host: the next waits for shutdown.exe's answer.
-        power_ok = windows and ip not in self._power_busy
-        m_power.add_command(label=tr("Wake-on-LAN"), state=state(bool(dev.mac_address)),
-                            command=lambda: self._wake(ip))
-        m_power.add_separator()
-        m_power.add_command(label=tr("Shut down…"), state=state(power_ok),
-                            command=lambda: self._power(ip, "shutdown"))
-        m_power.add_command(label=tr("Restart…"), state=state(power_ok),
-                            command=lambda: self._power(ip, "restart"))
-        m_power.add_command(label=tr("Cancel shutdown"), state=state(power_ok),
-                            command=lambda: self._power(ip, "abort"))
-        menu.add_cascade(label=tr("Power"), menu=m_power)
-        menu.add_separator()
-
-        menu.add_command(label=tr("Rename…"), accelerator="F2", command=lambda: self._edit_label(ip))
-        menu.add_command(label=tr("Remove from favorites") if ip in self._favorites
-                         else tr("Add to favorites"), command=lambda: self._toggle_favorite(ip))
-        m_copy = tk.Menu(menu, tearoff=0)
-        m_copy.add_command(label=tr("Row"), accelerator="Ctrl+C", command=self._copy_selected)
-        m_copy.add_command(label=tr("IP address"), command=lambda: self._copy(ip))
-        m_copy.add_command(label=tr("MAC address"), state=state(bool(dev.mac_address)),
-                           command=lambda: self._copy(dev.mac_address or ""))
-        m_copy.add_command(label=tr("Name"), command=lambda: self._copy(
-            device_row(dev, self._label_for(dev).get("name", ""))[0]))
-        menu.add_cascade(label=tr("Copy"), menu=m_copy)
 
     # ------------------------------------------------------------------ #
     # Layout
@@ -1323,80 +1061,6 @@ class ScannerApp(tk.Tk):
             details.append(tr("{0} shown").format(shown))
         self._summary_label.configure(text=f"{head}. " + ", ".join(details) + ".")
 
-    def _rescan_host(self, ip: str) -> None:
-        self._rescan_hosts([ip])
-
-    def _rescan_hosts(self, ips: list[str]) -> None:
-        if self._scanning or not ips:
-            return
-        try:
-            request = self._build_request(",".join(ips))
-        except ValueError as exc:
-            messagebox.showerror(APP_NAME, tr("Invalid port list: {0}").format(exc), parent=self)
-            return
-        self._start_scan(request, clear=False)
-
-    def _rescan_selected(self) -> None:
-        ips = self._tree.get_selected_ips()
-        if ips:
-            self._rescan_hosts(ips)
-        else:
-            self._set_status(tr("Select a device to rescan it"))
-
-    def _scan_subnet(self, ip: str) -> None:
-        if self._scanning:
-            return
-        network = ipaddress.ip_network(f"{ip}/24", strict=False)
-        self._range_entry.set(str(network))
-        self._on_range_typed()
-        self._on_scan_click()
-
-    # ------------------------------------------------------------------ #
-    # Changes dialog, names and notes
-    # ------------------------------------------------------------------ #
-    def _show_changes(self) -> None:
-        """Dialog listing what appeared and disappeared since the last scan."""
-        self.title(APP_NAME)
-        rows: list[tuple[str, str, str, str]] = []
-        for ip in sorted(self._new_devices, key=ip_key):
-            dev = self._devices.get(ip)
-            name = (self._label_for(dev).get("name") or dev.hostname or dev.vendor) if dev else ""
-            rows.append(("New", ip, (dev.mac_address if dev else "") or "", name or ""))
-        for info in sorted(self._gone, key=lambda i: ip_key(i["ip"])):
-            label = self.settings.device_labels.get(info["key"], {}).get("name") or info["name"]
-            mac = info["key"] if info["key"] != info["ip"] else ""
-            rows.append(("Gone", info["ip"], mac, label))
-
-        window = tk.Toplevel(self)
-        window.title(tr("Changes since last scan"))
-        window.geometry("560x320")
-        window.transient(self)
-        frame = ttk.Frame(window, padding=8)
-        frame.pack(fill="both", expand=True)
-        if not self._devices:
-            text = tr("Run a complete scan first. Changes are measured against the previous "
-                      "complete scan of the same range.")
-        else:
-            text = tr("{0} new device(s) and {1} device(s) that no longer answer, compared "
-                      "with the previous scan of {2}.").format(
-                len(self._new_devices), len(self._gone), self._last_range)
-        ttk.Label(frame, text=text, wraplength=530).pack(anchor="w", pady=(0, 6))
-        tree = ttk.Treeview(frame, columns=("change", "ip", "mac", "name"), show="headings",
-                            height=8)
-        for column, heading, width in (("change", "Change", 70), ("ip", "IP", 110),
-                                       ("mac", "MAC address", 130), ("name", "Name", 200)):
-            tree.heading(column, text=tr(heading), anchor="w")
-            tree.column(column, width=width, anchor="w")
-        tree.tag_configure("Gone", foreground=theme.PALETTE.danger)
-        tree.tag_configure("New", foreground=theme.PALETTE.new)
-        for row in rows:
-            tree.insert("", "end", values=(tr(row[0]),) + row[1:], tags=(row[0],))
-        tree.pack(fill="both", expand=True)
-        ttk.Button(frame, text=tr("Close"), command=window.destroy).pack(anchor="e", pady=(8, 0))
-        window.bind("<Escape>", lambda _e: window.destroy())
-        window.after(50, window.focus_force)
-        self._changes_window = window
-
     def _label_for(self, device: Device | None) -> dict:
         if device is None:
             return {}
@@ -1405,69 +1069,6 @@ class ScannerApp(tk.Tk):
     def _aliases(self) -> dict[str, str]:
         return {ip: self._label_for(d).get("name", "") for ip, d in self._devices.items()
                 if self._label_for(d).get("name")}
-
-    def _rename_selected(self) -> None:
-        ip = self._tree.get_selected_ip()
-        if ip:
-            self._edit_label(ip)
-
-    def _edit_label(self, ip: str) -> None:
-        """Small dialog to give a device a custom name and a note."""
-        device = self._devices.get(ip)
-        if device is None:
-            return
-        current = self._label_for(device)
-        window = tk.Toplevel(self)
-        window.title(tr("Rename device"))
-        window.resizable(False, False)
-        window.transient(self)
-        frame = ttk.Frame(window, padding=12)
-        frame.pack(fill="both", expand=True)
-        frame.columnconfigure(1, weight=1)
-        ttk.Label(frame, text=f"{ip}    {device.mac_address or ''}    "
-                              f"{device.hostname or device.vendor or ''}",
-                  style="Muted.TLabel").grid(row=0, column=0, columnspan=2, sticky="w",
-                                             pady=(0, 8))
-        ttk.Label(frame, text=tr("Name:")).grid(row=1, column=0, sticky="w", padx=(0, 8))
-        name = ttk.Entry(frame, width=40)
-        name.grid(row=1, column=1, sticky="ew", pady=2)
-        name.insert(0, current.get("name", ""))
-        ttk.Label(frame, text=tr("Note:")).grid(row=2, column=0, sticky="w", padx=(0, 8))
-        note = ttk.Entry(frame, width=40)
-        note.grid(row=2, column=1, sticky="ew", pady=2)
-        note.insert(0, current.get("note", ""))
-
-        def save() -> None:
-            self.set_label(ip, name.get(), note.get())
-            window.destroy()
-
-        buttons = ttk.Frame(frame)
-        buttons.grid(row=3, column=0, columnspan=2, sticky="e", pady=(12, 0))
-        ttk.Button(buttons, text=tr("OK"), default="active", command=save).pack(side="left")
-        ttk.Button(buttons, text=tr("Cancel"), command=window.destroy).pack(side="left", padx=(6, 0))
-        window.bind("<Return>", lambda _e: save())
-        window.bind("<Escape>", lambda _e: window.destroy())
-        window.after(50, lambda: (window.focus_force(), name.focus_set(),
-                                  name.select_range(0, tk.END)))
-
-    def set_label(self, ip: str, name: str, note: str = "") -> None:
-        """Store (or clear, when both are empty) a device's custom name and note."""
-        device = self._devices.get(ip)
-        if device is None:
-            return
-        key = device_key(device)
-        name, note = name.strip(), note.strip()
-        if name or note:
-            self.settings.device_labels[key] = {"name": name, "note": note}
-        else:
-            self.settings.device_labels.pop(key, None)
-        self.settings.save()
-        self._tree.set_alias(ip, name)
-        self._tree.upsert_device(device)
-        self._map_device(device)
-        if self._detail.device is not None and self._detail.device.ip_address == ip:
-            self._detail.set_device(device, self._label_for(device))
-        self._refresh_favorites()
 
     # ------------------------------------------------------------------ #
     # Automatic rescans
@@ -1523,149 +1124,6 @@ class ScannerApp(tk.Tk):
         self._detail.set_device(device, self._label_for(device))
         self._map.select(ip)
 
-    def _on_device_expand(self, ip: str) -> None:
-        """List shared folders the first time a Windows host is expanded."""
-        dev = self._devices.get(ip)
-        if dev is None or ip in self._shares_requested or sys.platform != "win32":
-            return
-        if not {p.number for p in open_ports(dev)} & SMB_PORTS:
-            return
-        self._shares_requested.add(ip)
-        self._set_status(tr("Reading shared folders of {0}…").format(ip))
-
-        def work() -> None:
-            result = nettools.list_shares(ip)
-            shares = result.data or []
-            self._call_soon(lambda: self._show_shares(ip, shares, result.error))
-
-        threading.Thread(target=work, name="shares", daemon=True).start()
-
-    def _show_shares(self, ip: str, shares: list, error: str) -> None:
-        self._tree.add_shares(ip, shares)
-        if shares:
-            self._set_status(tr("{0} shares {1} folder(s)").format(ip, len(shares)))
-        else:
-            self._set_status(tr("{0}: no shared folders").format(ip) + (f" ({error})" if error else ""))
-
-    def _open_share(self, ip: str, name: str) -> None:
-        if sys.platform == "win32":
-            try:
-                os.startfile(f"\\\\{ip}\\{name}")  # noqa: S606 - opens Explorer
-            except OSError as exc:
-                messagebox.showerror(APP_NAME, str(exc), parent=self)
-
-    def _open_tool(self, name: str, values: dict, run: bool = False) -> None:
-        self._tabview.set(TAB_TOOLS)
-        if run:
-            self._tools.run_tool(name, values)
-        else:
-            self._tools.select_tool(name, values)
-
-    def _monitor_host(self, ip: str) -> None:
-        dev = self._devices.get(ip)
-        label = (self._label_for(dev).get("name") or dev.hostname) if dev else ""
-        self._monitor.add_host(ip, label=label or ip, category=dev.category if dev else "")
-        self._tabview.set(TAB_MONITOR)
-
-    def _open_device_web(self, ip: str) -> None:
-        dev = self._devices.get(ip)
-        if not dev:
-            return
-        port = best_web_port(dev)
-        if port:
-            open_web(dev.ip_address, port)
-        elif {p.number for p in open_ports(dev)} & SMB_PORTS:
-            self._open_shares(ip)
-        else:
-            self._set_status(tr("{0} has no web page or shared folders to open").format(ip))
-
-    def _open_rdp(self, ip: str) -> None:
-        ok, message = open_remote_desktop(ip)
-        if not ok:
-            messagebox.showerror(APP_NAME, message, parent=self)
-
-    def _open_ssh(self, ip: str) -> None:
-        try:
-            if sys.platform == "win32":
-                subprocess.Popen(["cmd", "/c", "start", "SSH", "ssh", ip])
-            else:
-                subprocess.Popen(["x-terminal-emulator", "-e", "ssh", ip])
-        except OSError as exc:
-            messagebox.showerror(APP_NAME, tr("Could not start ssh: {0}").format(exc), parent=self)
-
-    def _open_shares(self, ip: str) -> None:
-        if sys.platform == "win32":
-            try:
-                os.startfile(f"\\\\{ip}")  # noqa: S606 - opens Explorer on the share list
-            except OSError as exc:
-                messagebox.showerror(APP_NAME, str(exc), parent=self)
-        else:
-            messagebox.showinfo(APP_NAME, tr("Open smb://{0} in your file manager.").format(ip), parent=self)
-
-    def _wake(self, ip: str) -> None:
-        dev = self._devices.get(ip)
-        if not dev:
-            return
-        ok, message = wake_device(dev)
-        if ok:
-            self._set_status(tr("Wake-on-LAN packet sent to {0}").format(message))
-        else:
-            messagebox.showerror(tr("Wake-on-LAN"), message, parent=self)
-
-    def _power(self, ip: str, action: str) -> None:
-        if ip in self._power_busy:
-            return
-        dev = self._devices.get(ip)
-        name = (self._label_for(dev).get("name") or dev.hostname) if dev else ""
-        target = f"{name} ({ip})" if name else ip
-        if action != "abort":
-            question = (tr("Ask {0} to shut down in 30 seconds?") if action == "shutdown"
-                        else tr("Ask {0} to restart in 30 seconds?")).format(target)
-            if not messagebox.askyesno(
-                    tr("Confirm"), question + "\n\n" + tr(
-                        "The remote computer must allow it and you need administrator "
-                        "rights on it. Its user sees a warning and can be told to "
-                        "save their work."), icon="warning", parent=self):
-                return
-        self._power_busy.add(ip)
-        self._set_status(tr("Sending the command to {0}…").format(target))
-        # shutdown.exe may wait 30 s for a silent host: run it off the UI thread
-        # and hand the result back through the queue the window already drains.
-        remote_power_async(ip, action, lambda result: self._call_soon(
-            lambda: self._power_done(ip, result)))
-
-    def _power_done(self, ip: str, result: tuple[bool, str]) -> None:
-        self._power_busy.discard(ip)
-        ok, message = result
-        if ok:
-            self._set_status(message)
-        else:
-            self._set_status(tr("The command to {0} failed").format(ip))
-            messagebox.showerror(APP_NAME, message, parent=self)
-
-    def _copy(self, text: str) -> None:
-        if not text:
-            return
-        self.clipboard_clear()
-        self.clipboard_append(text)
-        self._set_status(tr("Copied to clipboard: {0}").format(text.splitlines()[0][:60]))
-
-    def _copy_selected(self) -> None:
-        """Selected rows as tab-separated text (pastes into Excel)."""
-        ips = self._tree.get_selected_ips()
-        if not ips:
-            return
-        header = "\t".join(label for label, *_rest in TREE_COLUMNS)
-        rows = [header] + ["\t".join(device_row(self._devices[ip],
-                                                self._label_for(self._devices[ip]).get("name", "")))
-                           for ip in ips if ip in self._devices]
-        self._copy("\n".join(rows))
-        self._set_status(tr("Copied {0} row(s)").format(len(rows) - 1))
-
-    def _on_ctrl_c(self, event) -> None:
-        if event.widget is self._tree._tree:
-            self._copy_selected()
-
     def _select_all(self) -> None:
         self._tabview.set(TAB_SCANNER)
         self._tree._tree.selection_set(self._tree._tree.get_children())
@@ -1688,23 +1146,6 @@ class ScannerApp(tk.Tk):
         self._tabview.set(TAB_SCANNER)
         self._filter_entry.focus_set()
         self._filter_entry.select_range(0, tk.END)
-
-    # -- favorites ------------------------------------------------------- #
-    def _toggle_favorite(self, ip: str) -> None:
-        favorites = self._favorites ^ {ip}
-        self.settings.favorites = sorted(favorites, key=ip_key)
-        self.settings.save()
-        self._tree.set_marks(favorites)
-        self._refresh_map_states()
-        self._refresh_favorites()
-
-    def _add_favorites(self, ips: list[str]) -> None:
-        favorites = self._favorites | set(ips)
-        self.settings.favorites = sorted(favorites, key=ip_key)
-        self.settings.save()
-        self._tree.set_marks(favorites)
-        self._refresh_map_states()
-        self._refresh_favorites()
 
     def _refresh_favorites(self) -> None:
         self._favs_list.delete(*self._favs_list.get_children())
@@ -1748,103 +1189,8 @@ class ScannerApp(tk.Tk):
             self._refresh_map_states()
             self._update_summary()
 
-    # -- files ----------------------------------------------------------- #
-    def _require_devices(self) -> bool:
-        if not self._devices:
-            messagebox.showwarning(APP_NAME, tr("There are no results yet. Run a scan first."),
-                                   parent=self)
-            return False
-        return True
-
     def _sorted_devices(self) -> list[Device]:
         return sorted(self._devices.values(), key=lambda d: ip_key(d.ip_address))
-
-    def _export(self) -> None:
-        if self._scanning or not self._require_devices():
-            return
-        path = filedialog.asksaveasfilename(
-            parent=self, title=tr("Save results as"), defaultextension=".csv",
-            filetypes=[("CSV (Excel)", "*.csv"), ("JSON (can be reopened)", "*.json")],
-            initialfile=f"weftscan_{datetime.now():%Y%m%d_%H%M}",
-        )
-        if not path:
-            return
-        try:
-            written = export_devices(self._sorted_devices(), path,
-                                     extra={"range": self._last_range,
-                                            "profile": self._last_profile})
-        except Exception as exc:  # noqa: BLE001
-            logger.exception("export failed")
-            messagebox.showerror(APP_NAME, tr("Could not save the results:\n{0}").format(exc), parent=self)
-            return
-        self._set_status(tr("Saved {0} devices to {1}").format(len(self._devices), written))
-
-    def _open_results(self) -> None:
-        if self._scanning:
-            return
-        path = filedialog.askopenfilename(
-            parent=self, title=tr("Open results"), filetypes=[("WeftScan results", "*.json")])
-        if path:
-            self.load_results(path)
-
-    def load_results(self, path: str) -> bool:
-        """Replace the table with devices saved earlier as JSON."""
-        try:
-            devices, session = load_json(path)
-        except ValueError as exc:
-            messagebox.showerror(APP_NAME, str(exc), parent=self)
-            return False
-        self._devices.clear()
-        self._new_devices.clear()
-        self._gone = []
-        self._shares_requested.clear()
-        self._tree.clear()
-        self._detail.set_device(None)
-        self._last_range = str(session.get("range", ""))
-        self._reset_map(self._last_range)
-        if self._last_range:
-            self._range_entry.set(self._last_range)
-            self._on_range_typed()
-        for device in devices:
-            self._on_device_event(device)
-        if self._last_range:
-            self._range_entry.set(self._last_range)
-            self._preview_range()
-        self._tabview.set(TAB_SCANNER)
-        when = str(session.get("generated", "")).replace("T", " ")
-        self._set_status(tr("Opened {0}: {1} devices").format(Path(path).name, len(devices))
-                         + (f" (saved {when})" if when else ""))
-        self._update_summary()
-        self._refresh_favorites()
-        self._refresh_overview()
-        return True
-
-    def _report(self) -> None:
-        if self._scanning or not self._require_devices():
-            return
-        path = filedialog.asksaveasfilename(
-            parent=self, title=tr("Security report"), defaultextension=".html",
-            filetypes=[("HTML", "*.html"), ("PDF", "*.pdf")],
-            initialfile=f"network_report_{datetime.now():%Y%m%d_%H%M}",
-        )
-        if not path:
-            return
-        from ..analysis.report import build_report
-
-        fmt = "pdf" if path.lower().endswith(".pdf") else "html"
-        try:
-            written = build_report(self._sorted_devices(), path, fmt=fmt)
-        except Exception as exc:  # noqa: BLE001
-            logger.exception("report failed")
-            messagebox.showerror(APP_NAME, tr("Could not build the report:\n{0}").format(exc), parent=self)
-            return
-        self._set_status(tr("Report saved to {0}").format(written))
-        if messagebox.askyesno(APP_NAME, tr("Report saved to:\n{0}\n\nOpen it now?").format(written),
-                               parent=self):
-            try:
-                os.startfile(str(written))  # noqa: S606
-            except (OSError, AttributeError):
-                pass
 
     # ------------------------------------------------------------------ #
     # Dialogs and system
@@ -1940,33 +1286,6 @@ class ScannerApp(tk.Tk):
             self._tree.select(ip)
         self._tabview.set(page)
         self._set_status(status)
-
-    def _show_about(self) -> None:
-        messagebox.showinfo(
-            tr("About {0}").format(APP_NAME),
-            f"{APP_NAME} {APP_VERSION}\n{APP_AUTHOR}\n\n" + tr(
-                "Network scanner for local networks: finds devices, open ports and "
-                "shared folders, and includes diagnostic tools and a host monitor.\n\n"
-                "Only scan networks you own or are allowed to test."), parent=self)
-
-    def _show_help(self) -> None:
-        messagebox.showinfo(
-            tr("Quick guide"),
-            tr("Scanning\n"
-            "  Type a range (192.168.1.0/24, 192.168.1.1-100, 10.0.0.5) or pick an "
-            "adapter, choose a profile and press Scan (F5). Esc stops.\n\n"
-            "Results\n"
-            "  Click a device to see its properties. Expand it to list its services and "
-            "shared folders. Double-click or Enter opens its web page or shares. "
-            "Right-click for Open with, Tools, Power and Copy.\n\n"
-            "Markers\n"
-            "  Blue: new device. Orange/red: security findings. Star: favorite.\n\n"
-            "Keyboard\n"
-            "  F5 Scan, Esc Stop, Ctrl+R Rescan, F2 Rename, Ctrl+C Copy rows, "
-            "Ctrl+F Search, Ctrl+D Changes, F8 Options, F9 Properties, "
-            "Ctrl+O Open results, Ctrl+S Save results, Ctrl+P Report.\n\n"
-            "Command line\n"
-            "  python -m weftscan 192.168.1.0/24 -p quick"), parent=self)
 
     # ------------------------------------------------------------------ #
     # Lifecycle

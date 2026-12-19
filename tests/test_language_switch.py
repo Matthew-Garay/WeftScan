@@ -110,7 +110,7 @@ class LiveSwitch(unittest.TestCase):
             self._tmp.cleanup()
             self.skipTest(f"no display: {exc}")
         self.app.withdraw()
-        popen = mock.patch.object(ui.subprocess, "Popen")
+        popen = mock.patch("subprocess.Popen")
         self.popen = popen.start()
         self.addCleanup(popen.stop)
         # The old code asked "restart now?"; a modal dialog would hang the test.

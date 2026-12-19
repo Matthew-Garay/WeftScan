@@ -96,7 +96,7 @@ class RemotePowerAsync(unittest.TestCase):
 
 try:
     from weftscan.interface import settings as settings_module
-    from weftscan.interface import ui
+    from weftscan.interface import device_actions, ui
     from weftscan.interface.settings import Settings
     _GUI = True
 except Exception:  # pragma: no cover - no tkinter, no interface
@@ -202,7 +202,7 @@ class PowerKeepsTheWindowAlive(unittest.TestCase):
         self.assertEqual(set(self._power_states().values()), {"normal"})
 
     def test_a_second_click_while_running_starts_nothing(self):
-        with mock.patch.object(ui, "remote_power_async") as launch, \
+        with mock.patch.object(device_actions, "remote_power_async") as launch, \
                 mock.patch.object(menu, "remote_power") as power:
             self.app._power_busy.add(self.IP)
             self.app._power(self.IP, "restart")
