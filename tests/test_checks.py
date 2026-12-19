@@ -234,6 +234,60 @@ class Probes(unittest.TestCase):
                           "chk.tls_self_signed.title": "low"})
 
 
+class Snmp(unittest.TestCase):
+
+    def _agent(self, reply_for):
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sock.bind(("127.0.0.1", 0))
+        self.addCleanup(sock.close)
+
+        def serve():
+            try:
+                request, addr = sock.recvfrom(1500)
+                sock.sendto(reply_for(request), addr)
+            except OSError:
+                pass
+        threading.Thread(target=serve, daemon=True).start()
+        return sock.getsockname()[1]
+
+    @staticmethod
+    def _response(error=0, values=(b"HP LaserJet Pro M404dn, FW 002.2149A", b"NPI8F2A1C")):
+        varbinds = b"".join(
+            checks._tlv(0x30, checks._oid(oid) + checks._tlv(0x04, value))
+            for oid, value in zip((checks.SYS_DESCR, checks.SYS_NAME), values))
+        pdu = (checks._int(checks.SNMP_REQUEST_ID) + checks._int(error) + checks._int(0)
+               + checks._tlv(0x30, varbinds))
+        return checks._tlv(0x30, checks._int(1) + checks._tlv(0x04, b"public")
+                           + checks._tlv(0xA2, pdu))
+
+    def test_default_community_answers(self):
+        port = self._agent(lambda _request: self._response())
+        [finding] = checks.check_snmp("127.0.0.1", port=port)
+        self.assertEqual((finding.title_key, finding.severity), ("chk.snmp.title", "medium"))
+        self.assertEqual(finding.params["name"], "NPI8F2A1C")
+        self.assertTrue(finding.params["description"].startswith("HP LaserJet Pro M404dn"))
+
+    def test_request_asks_for_both_values_as_v2c_get(self):
+        request = checks._snmp_get()
+        self.assertEqual(request[0], 0x30)
+        self.assertIn(checks._oid(checks.SYS_DESCR), request)
+        self.assertIn(checks._oid(checks.SYS_NAME), request)
+        self.assertIn(b"\xa0", request)                   # GetRequest, never a SetRequest
+
+    def test_error_or_truncated_replies_are_quiet(self):
+        port = self._agent(lambda _request: self._response(error=2))
+        self.assertEqual(checks.check_snmp("127.0.0.1", port=port), [])
+        port = self._agent(lambda _request: self._response()[:20])
+        self.assertEqual(checks.check_snmp("127.0.0.1", port=port), [])
+
+    def test_no_agent_is_quiet(self):
+        free = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        free.bind(("127.0.0.1", 0))
+        port = free.getsockname()[1]
+        free.close()
+        self.assertEqual(checks.check_snmp("127.0.0.1", port=port, timeout=0.3), [])
+
+
 class RunChecks(unittest.TestCase):
 
     def test_findings_are_added_and_risk_recomputed(self):
@@ -243,18 +297,30 @@ class RunChecks(unittest.TestCase):
         fake = mock.Mock(return_value=[checks._finding("10.0.0.2", "high", "chk.smb1",)])
         with mock.patch.object(checks, "check_smb1", fake), \
                 mock.patch.object(checks, "check_ftp_anonymous", return_value=[]), \
+                mock.patch.object(checks, "check_snmp", return_value=[]), \
                 mock.patch.object(checks, "check_dns_resolver") as dns:
             checks.run_checks([router, nas], gateway="10.0.0.1")
         dns.assert_not_called()                       # the gateway resolving is normal
         self.assertEqual(_keys(nas.findings), ["chk.smb1.title"])
         self.assertEqual(nas.risk_score, 15)
 
+    def test_snmp_answer_fills_the_details(self):
+        printer = _device("10.0.0.30")
+        answer = checks._finding("10.0.0.30", "medium", "chk.snmp", port=161,
+                                 name="NPI8F2A1C", description="HP LaserJet Pro M404dn")
+        with mock.patch.object(checks, "check_snmp", return_value=[answer]):
+            checks.run_checks([printer])
+        self.assertEqual(printer.details["SNMP description"], "HP LaserJet Pro M404dn")
+        self.assertEqual(printer.risk_score, 7)
+
     def test_a_stop_request_skips_the_probes(self):
         stop = threading.Event()
         stop.set()
-        with mock.patch.object(checks, "check_smb1") as smb:
+        with mock.patch.object(checks, "check_smb1") as smb, \
+                mock.patch.object(checks, "check_snmp") as snmp:
             checks.run_checks([_device(ports=(445,))], stop=stop)
         smb.assert_not_called()
+        snmp.assert_not_called()
 
 
 try:

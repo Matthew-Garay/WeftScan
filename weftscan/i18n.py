@@ -142,6 +142,8 @@ CATALOG: dict[str, str] = {
     'chk.upnp_maps.detail': 'Devices asked the router to open ports to the internet: {mappings}. Disable UPnP if you do not need it.',
     'chk.dns.title': 'Device answers DNS queries',
     'chk.dns.detail': 'It resolves names for anyone on the network (port {port}). Expected for a Pi-hole or a second router; otherwise check what it is.',
+    'chk.snmp.title': 'SNMP open with the default community',
+    'chk.snmp.detail': 'The device answers SNMP on port {port} with the factory community "public", so anyone on the network can read its configuration details. Change the community or turn SNMP off.',
     'exp.title.port': 'Port {port} open',
     'exp.title.port_public': 'Port {port} open on a public address',
     'export.csv': 'CSV',

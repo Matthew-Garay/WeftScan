@@ -253,6 +253,104 @@ def check_dns_resolver(ip: str, port: int = 53, timeout: float = TIMEOUT) -> lis
 
 
 # --------------------------------------------------------------------------- #
+# SNMP (read-only GetRequest v2c with the default community)
+# --------------------------------------------------------------------------- #
+SYS_DESCR = "1.3.6.1.2.1.1.1.0"
+SYS_NAME = "1.3.6.1.2.1.1.5.0"
+SNMP_REQUEST_ID = 0x5753
+SNMP_TIMEOUT = 1.5
+
+
+def _tlv(tag: int, payload: bytes) -> bytes:
+    """BER tag-length-value, short or long length form."""
+    size = len(payload)
+    if size < 0x80:
+        return bytes([tag, size]) + payload
+    length = size.to_bytes((size.bit_length() + 7) // 8, "big")
+    return bytes([tag, 0x80 | len(length)]) + length + payload
+
+
+def _int(value: int) -> bytes:
+    return _tlv(0x02, value.to_bytes(max(1, (value.bit_length() + 8) // 8), "big", signed=True))
+
+
+def _oid(dotted: str) -> bytes:
+    parts = [int(p) for p in dotted.split(".")]
+    body = bytearray([40 * parts[0] + parts[1]])
+    for part in parts[2:]:
+        chunk = [part & 0x7F]
+        while part > 0x7F:
+            part >>= 7
+            chunk.insert(0, 0x80 | (part & 0x7F))
+        body += bytes(chunk)
+    return _tlv(0x06, bytes(body))
+
+
+def _snmp_get(community: str = "public") -> bytes:
+    varbinds = b"".join(_tlv(0x30, _oid(oid) + b"\x05\x00") for oid in (SYS_DESCR, SYS_NAME))
+    pdu = _int(SNMP_REQUEST_ID) + _int(0) + _int(0) + _tlv(0x30, varbinds)
+    return _tlv(0x30, _int(1) + _tlv(0x04, community.encode()) + _tlv(0xA0, pdu))
+
+
+def _read(data: bytes, offset: int) -> tuple[int, bytes, int]:
+    """(tag, value, next offset); IndexError/ValueError on truncated input."""
+    tag, size = data[offset], data[offset + 1]
+    offset += 2
+    if size & 0x80:
+        count = size & 0x7F
+        size = int.from_bytes(data[offset:offset + count], "big")
+        offset += count
+    value = data[offset:offset + size]
+    if len(value) != size:
+        raise ValueError("truncated")
+    return tag, value, offset + size
+
+
+def _snmp_values(reply: bytes) -> dict[bytes, bytes] | None:
+    """OID (encoded) -> value of a successful GetResponse, None otherwise."""
+    _tag, message, _ = _read(reply, 0)
+    _t, _version, at = _read(message, 0)
+    _t, _community, at = _read(message, at)
+    tag, pdu, _ = _read(message, at)
+    if tag != 0xA2:
+        return None
+    _t, request_id, at = _read(pdu, 0)
+    _t, error, at = _read(pdu, at)
+    _t, _index, at = _read(pdu, at)
+    if int.from_bytes(request_id, "big") != SNMP_REQUEST_ID or any(error):
+        return None
+    _t, varbinds, _ = _read(pdu, at)
+    values, at = {}, 0
+    while at < len(varbinds):
+        _t, pair, at = _read(varbinds, at)
+        _t, oid, inner = _read(pair, 0)
+        tag, value, _ = _read(pair, inner)
+        if tag == 0x04:
+            values[oid] = value
+    return values
+
+
+def check_snmp(ip: str, port: int = 161, timeout: float = SNMP_TIMEOUT) -> list[SecurityFinding]:
+    """Does the device answer SNMP with the factory community "public"?"""
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.settimeout(timeout)
+            sock.sendto(_snmp_get(), (ip, port))
+            reply, _ = sock.recvfrom(4096)
+        values = _snmp_values(reply)
+    except (OSError, IndexError, ValueError):
+        return []
+    if not values:
+        return []
+
+    def text(oid: str) -> str:
+        return values.get(_oid(oid)[2:], b"").decode("utf-8", "replace").strip()[:200]
+
+    return [_finding(ip, "medium", "chk.snmp", port=port, name=text(SYS_NAME),
+                     description=text(SYS_DESCR))]
+
+
+# --------------------------------------------------------------------------- #
 # The phase
 # --------------------------------------------------------------------------- #
 def run_checks(devices: list[Device], gateway: str = "", previous_gateway_mac: str = "",
@@ -271,6 +369,8 @@ def run_checks(devices: list[Device], gateway: str = "", previous_gateway_mac: s
             jobs.append((device, lambda ip=ip: check_smb1(ip)))
         if 53 in ports and ip != gateway:
             jobs.append((device, lambda ip=ip: check_dns_resolver(ip)))
+        # SNMP answers over UDP, which the TCP sweep never sees: ask every device once.
+        jobs.append((device, lambda ip=ip: check_snmp(ip)))
         if device.upnp_location and "InternetGatewayDevice" in device.details.get("UPnP device", ""):
             jobs.append((device, lambda ip=ip, loc=device.upnp_location:
                          check_upnp_mappings(ip, loc)))
@@ -295,6 +395,12 @@ def run_checks(devices: list[Device], gateway: str = "", previous_gateway_mac: s
         extra[ip] += findings
     for device in devices:
         added = extra.get(device.ip_address, []) + banner_findings(device)
+        for finding in added:
+            if finding.title_key == "chk.snmp.title":
+                # What the device says about itself: often the exact model and firmware.
+                for label, key in (("SNMP name", "name"), ("SNMP description", "description")):
+                    if finding.params.get(key):
+                        device.details[label] = str(finding.params[key])
         if added:
             device.findings = list(device.findings) + added
             device.risk_score = min(100, sum(_SEVERITY_WEIGHTS.get(f.severity, 0)
