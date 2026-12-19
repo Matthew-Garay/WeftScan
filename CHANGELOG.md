@@ -1,5 +1,26 @@
 # Changelog
 
+## 5.2.0
+
+- **Diagnose my connection** (Tools): adapter, IP address (DHCP, fixed or
+  the 169.254 "no router" address), router, DNS servers and resolution,
+  Internet access, hotel-style sign-in pages, latency and IPv6, each marked
+  OK / !! / XX with a fix in plain words.
+- **Ports explained:** every common open port in the details panel says what
+  it is for, and notes when it is unusual for that type of device.
+- **IP address conflict** finding: two MACs answering the ARP sweep for one
+  IP (administrator mode).
+- **Scheduled scans:** *Settings › Scheduled scans…* creates a daily or
+  weekly Windows task that scans with the window closed, keeps the scan in
+  the history and writes an HTML report to a folder of your choice. New
+  command-line options `--save-history`, `--report-dir` and `--lang`;
+  `WeftScan.exe` now accepts command-line arguments.
+- **Portable mode:** a `WeftScan-data` folder next to `WeftScan.exe` keeps
+  settings and history there.
+- **Router page** button and *Tools › Open router page*.
+- Long values in the details panel wrap to its real width; tool names and
+  "Completed in" in the Tools console follow the interface language.
+
 ## 5.1.0
 
 - **Wi-Fi analyzer** page: your connection (signal and RSSI, band, channel,

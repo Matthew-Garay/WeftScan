@@ -29,7 +29,8 @@ The program follows a layered architecture where each layer only imports from th
 - **Automatic range:** the app detects the network you are on and keeps the range up to date when you move to another network; a range you type yourself is kept.
 - **Scan options:** network adapter selector, timeout, thread count, hostname resolution and model identification toggles.
 - **Results:** sortable, multi-select grid with name, IP, type, **brand & model**, open ports, risk and MAC (Ctrl+C copies rows for Excel) where each device expands to its services and **shared folders**, plus a details panel with everything known about the device (including serial number, firmware and admin page when it announces them), what it announced, its services and its security findings.
-- **Security checks** after every scan, read-only and with short timeouts: obsolete or expired TLS and self-signed certificates, login pages over plain HTTP, anonymous FTP, SMBv1, SNMP answering with the default community, ports opened on the router through UPnP, devices other than the router answering DNS, outdated software (OpenSSH, Dropbear, vsFTPd, ProFTPD, Apache, IIS) and signs of ARP spoofing (router MAC changed, one MAC on several IPs). No password guessing. Skip them on the command line with `--no-checks`.
+- **Diagnose my connection:** one click checks the adapter, IP address (DHCP, fixed or the 169.254 "no router" address), router, DNS servers and resolution, Internet access, hotel-style sign-in pages, latency and IPv6, and says how to fix each problem in plain words.
+- **Security checks** after every scan, read-only and with short timeouts: obsolete or expired TLS and self-signed certificates, login pages over plain HTTP, anonymous FTP, SMBv1, SNMP answering with the default community, ports opened on the router through UPnP, devices other than the router answering DNS, outdated software (OpenSSH, Dropbear, vsFTPd, ProFTPD, Apache, IIS) signs of ARP spoofing (router MAC changed, one MAC on several IPs) and IP address conflicts (two MACs answering for one IP). No password guessing. Skip them on the command line with `--no-checks`.
 - **Overview page:** the network in numbers: devices, open ports, at risk, new and gone; bars by device type, vendor, risk level and most exposed services; and the number of devices per scan over the scan history (every complete scan is kept in `~/.weftscan/history/`, newest 200).
 - **Device inventory and history:** every device's first and last sighting, times seen and IP addresses used; devices not seen in the current scan can be shown in grey; *View › Compare scans…* lists what changed between any two saved scans.
 - **Network map:** the router in the middle and every device around it, grouped by type and marked by risk; click one to open it.
@@ -38,15 +39,19 @@ The program follows a layered architecture where each layer only imports from th
 - **Alerts:** new devices, a risk that went up or a watched host going down flash the taskbar and mark the window title while WeftScan is in the background.
 - **Change detection:** devices never seen before are flagged **NEW**, devices that stopped answering are listed as **gone** (Ctrl+D), and an optional **auto-rescan** (every 5-60 min) alerts you when something changes.
 - **Your own names:** give any device a custom name and a note (F2); they follow its MAC address even when its IP changes. Favorites (★) are remembered between sessions.
-- **Command line:** scan without the window and export to CSV/JSON, e.g. for scheduled tasks (see below).
+- **Plain-language ports:** the details panel explains what each common port is for and notes when it is unusual for that type of device.
+- **Router page:** opens the router's settings page in one click.
+- **Scheduled scans:** *Settings › Scheduled scans…* creates a daily or weekly Windows task that scans with the window closed, adds the scan to the history and writes an HTML report to a folder you choose.
+- **Portable mode:** a `WeftScan-data` folder next to `WeftScan.exe` keeps settings and history on the USB stick instead of the computer.
+- **Command line:** scan without the window and export to CSV/JSON, keep the scan in the history or write an HTML report (see below).
 - **Device actions (right-click or the Actions menu):** open with HTTP, HTTPS, FTP, Remote Desktop, SSH or shared folders; rescan, scan its /24 subnet, full 1-65535 port scan, ping, traceroute, TLS certificate, HTTP security headers; **power: Wake-on-LAN, remote shut down / restart / cancel** of Windows PCs; rename, favorites, copy. Several selected devices can be rescanned, woken or copied at once.
-- **Tools tab:** Ping, Traceroute, Port check, Wake-on-LAN, DNS lookup, Reverse DNS, DNS summary, Mail security (SPF/DMARC/MX), Zone transfer, WHOIS, TLS certificate, HTTP headers, Subnet calculator, Subnet split, IP-in-network, Network adapters, ARP table, Listening ports and Local exposure.
+- **Tools tab:** Diagnose my connection, Internet test, Ping, Traceroute, Port check, Wake-on-LAN, DNS lookup, Reverse DNS, DNS summary, Mail security (SPF/DMARC/MX), Zone transfer, WHOIS, TLS certificate, HTTP headers, Subnet calculator, Subnet split, IP-in-network, Network adapters, ARP table, Listening ports and Local exposure.
 - **Monitor tab:** continuous reachability checks with a summary line, latency, uptime and loss statistics, p95 and jitter per host, a latency chart of the selected host, CSV export, one-click *Watch all scanned devices*, an event log and an alert sound when a host goes down.
 - **Files:** save results as CSV or JSON, **reopen saved JSON results** later (File › Open results), and HTML / PDF security reports with a statistics section.
-- **Languages:** English, Español, Português, Français and Deutsch (*Settings › Language*, applied at once without restarting); security reports follow the chosen language. Diagnostic tool output stays in English.
+- **Languages:** English, Español, Português, Français and Deutsch (*Settings › Language*, applied at once without restarting); security reports follow the chosen language. Diagnostic tool output stays in English, except *Diagnose my connection*, which follows the chosen language.
 - **Appearance:** light, dark or same as Windows (*Settings › Appearance*), applied at once.
 - Remembers window size and position, recent address ranges and options; keyboard shortcuts for every main action.
-- No persistent database and no network protocol of its own beyond local scanning; preferences live in `~/.weftscan/settings.json`.
+- No persistent database and no network protocol of its own beyond local scanning; preferences live in `~/.weftscan/settings.json` (or in `WeftScan-data` next to the exe in portable mode).
 - Responsible use: the tool probes other machines and must only be used with permission.
 
 ## D. Technology Stack Specification
@@ -100,11 +105,12 @@ python -m weftscan 192.168.1.0/24 -p quick          # scan and print a table
 python -m weftscan 10.0.0.1-50 --ports 22,80,443,8000-8100
 python -m weftscan -o results.csv -o results.json   # local network, save both
 python -m weftscan 192.168.1.0/24 --fail-on-risk 40 # exit code 3 if a host is risky
+python -m weftscan --save-history --report-dir C:\Reports --lang es  # what a scheduled scan runs
 python -m weftscan --list-profiles
 python -m weftscan --help
 ```
 
-Without arguments, `python -m weftscan` opens the window.
+Without arguments, `python -m weftscan` opens the window. `WeftScan.exe` accepts the same arguments.
 
 ### Keyboard shortcuts
 

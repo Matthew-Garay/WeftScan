@@ -14,6 +14,7 @@ import sys
 from pathlib import Path
 
 from ..core.ping import run_command
+from ..core.utils import plan_targets
 
 TASK_NAME = "WeftScan scheduled scan"
 FREQUENCIES = ("off", "daily", "weekly")
@@ -33,7 +34,7 @@ def scan_command(target: str, folder: str, language: str = "en",
         pythonw = Path(executable).with_name("pythonw.exe")
         launcher = Path(__file__).resolve().parents[1] / "launcher.py"
         program = f'"{pythonw if pythonw.exists() else executable}" "{launcher}"'
-    args = [program, target, "-q", "--save-history", "--lang", language]
+    args = [program, f'"{target}"' if target else "", "-q", "--save-history", "--lang", language]
     if folder:
         args += ["--report-dir", f'"{folder.rstrip(chr(92))}"']
     return " ".join(arg for arg in args if arg)
@@ -60,6 +61,9 @@ def apply(frequency: str, at: str, target: str, folder: str,
         # Deleting a task that does not exist is fine: the goal is "no task".
         run_command(["schtasks", "/Delete", "/F", "/TN", TASK_NAME])
         return True, ""
+    # The range ends up in a command line: only what the scanner itself accepts.
+    if target and (plan_targets(target).is_empty or '"' in target or target.startswith("-")):
+        return False, "Invalid range"
     try:
         command = create_command(frequency, at, scan_command(target, folder, language))
     except ValueError as exc:

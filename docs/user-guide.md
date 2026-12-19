@@ -20,6 +20,9 @@ screenshots use the fictional sample network in `docs/sample-results.json`.
 - Your choices (range history, options, favorites, names, language,
   appearance) are saved in `%USERPROFILE%\.weftscan\settings.json`; complete
   scans are kept in `%USERPROFILE%\.weftscan\history\`.
+- **Portable mode:** create a folder named `WeftScan-data` next to
+  `WeftScan.exe` (on a USB stick, for example) and WeftScan keeps its
+  settings and history there instead, leaving nothing on the computer.
 
 ## 2. Your first scan
 
@@ -64,7 +67,12 @@ identification and an **auto-rescan** every 5-60 minutes.
   - *Announced by the device*: what it publishes about itself over UPnP,
     mDNS and SNMP (often the exact model, serial number, firmware and admin
     page).
-  - *Services* and *Security* findings with what to do about each one.
+  - *Services*, each with a plain-language line on what the port is for
+    ("Direct printing (raw/JetDirect)") and a note when it is unusual for
+    that type of device, and *Security* findings with what to do about each
+    one.
+- **Router page** (top right, also *Tools › Open router page*) opens your
+  router's settings page: the address it announces, else its web port.
 - **NEW** marks a device never seen before; *View › Changes since last
   scan* (Ctrl+D) lists new and missing ones.
 - *View › Show devices not seen in this scan* adds, in grey, the devices
@@ -123,6 +131,7 @@ seconds.
 | Device answers DNS | Something other than the router resolves names | Fine for a Pi-hole; otherwise find out what it is |
 | Outdated software | A banner shows a release with known flaws | Update it |
 | Router MAC changed / one MAC on several IPs | Possible ARP spoofing | Check for a new router or a device impersonating it |
+| IP address conflict | Two devices (two MACs) answer for the same IP, so both drop out at random | Give one another address, or let the router assign both (needs administrator rights to detect) |
 
 Each finding adds to the device's **risk score** (High ≥ 70, Medium ≥ 40,
 Low above 0), which drives the Risk column, the Overview and the reports.
@@ -166,7 +175,17 @@ list them. Press **Refresh** to read again.
 
 ## 11. Tools
 
-The **Tools** page bundles everyday diagnostics: **internet test** (public
+**Diagnose my connection** (first in the list, also in the *Tools* menu)
+answers "why is there no Internet?". It follows the path step by step:
+network adapter, IP address (from the router, set by hand, or the 169.254
+address Windows uses when the router gave none), router, DNS servers, name
+resolution, Internet access (and hotel-style sign-in pages), latency and
+IPv6. Each line is **OK**, **!!** (worth a look), **XX** (broken) or
+**--** (for information), and every problem comes with a fix in plain words.
+
+![Diagnose my connection](screenshots/diagnose.png)
+
+The page also bundles everyday diagnostics: **internet test** (public
 IP and country, latency, jitter, download and upload speed, measured against
 speed.cloudflare.com only when you run it), ping, traceroute, port
 check, shared folders, Wake-on-LAN, DNS lookup, reverse DNS, DNS summary,
@@ -193,13 +212,24 @@ to end.
 
 ![Dark appearance](screenshots/dark.png)
 
-## 14. Command line
+## 14. Scheduled scans and the command line
 
-`python -m weftscan` with arguments scans without the window and prints a
-table; see the README's *Command-line mode* for examples. `--no-checks`
-skips the security checks, `-o file.csv -o file.json` saves results and
-`--fail-on-risk 40` makes the exit code 3 when a host scores 40 or more, for
-scheduled tasks.
+*Settings › Scheduled scans…* has Windows run a scan every day or every
+Monday at the time you choose, even with WeftScan closed. Each scan joins
+the history (so it shows in the Overview and in *Compare scans*), and if you
+pick a folder an HTML report named `weftscan-DATE.html` is written there.
+Leave the range empty to scan whatever network the computer is on at the
+time. The task runs without administrator rights, so it finds devices
+through the ARP cache and pings. Choose *Off* to remove the task.
+
+![Scheduled scans](screenshots/schedule.png)
+
+`WeftScan.exe` or `python -m weftscan` with arguments scans without the
+window and prints a table; see the README's *Command-line mode* for
+examples. `--no-checks` skips the security checks, `-o file.csv -o
+file.json` saves results, `--save-history` adds the scan to the history,
+`--report-dir FOLDER --lang es` writes a Spanish HTML report there, and
+`--fail-on-risk 40` makes the exit code 3 when a host scores 40 or more.
 
 ## 15. Troubleshooting
 
@@ -212,3 +242,5 @@ scheduled tasks.
 | "Windows protected your PC" | The exe is not signed: More info → Run anyway |
 | Wi-Fi page lists no networks | Turn on Location for apps in Windows settings, then Refresh |
 | A device keeps the wrong type | Rename… (F2) › Type |
+| No Internet and you do not know why | Tools › Diagnose my connection |
+| The scheduled scan did not run | The computer was off or asleep at that time; open the Task Scheduler and look for "WeftScan scheduled scan" |

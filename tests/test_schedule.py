@@ -7,7 +7,7 @@ class ScheduleTests(unittest.TestCase):
     def test_frozen_command_runs_the_exe_quietly_into_history_and_a_report(self):
         command = schedule.scan_command("192.168.1.0/24", "D:\\Reports\\", "es",
                                         executable="C:\\Apps\\WeftScan.exe", frozen=True)
-        self.assertEqual(command, '"C:\\Apps\\WeftScan.exe" 192.168.1.0/24 -q --save-history '
+        self.assertEqual(command, '"C:\\Apps\\WeftScan.exe" "192.168.1.0/24" -q --save-history '
                                   '--lang es --report-dir "D:\\Reports"')
 
     def test_empty_target_and_folder_are_left_out(self):
@@ -25,6 +25,14 @@ class ScheduleTests(unittest.TestCase):
                                        ("hourly", "08:00", "x"), ("daily", "08:00", "x" * 300)):
             with self.assertRaises(ValueError):
                 schedule.create_command(frequency, at, command)
+
+    def test_a_range_the_scanner_would_reject_never_reaches_the_task(self):
+        from unittest import mock
+        with mock.patch.object(schedule, "run_command") as run:
+            for target in ("not a range", '10.0.0.1" -o C:\\x.json', "--help"):
+                self.assertEqual(schedule.apply("daily", "08:00", target, ""),
+                                 (False, "Invalid range"))
+        run.assert_not_called()
 
 
 if __name__ == "__main__":
