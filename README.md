@@ -4,7 +4,7 @@
 
 **See the whole weave of your network.**
 
-Logo files in every size and format: [branding/](branding/).
+**[User guide](docs/user-guide.md)** · Logo files in every size and format: [branding/](branding/).
 
 WeftScan is a free, open-source network scanner and security audit for Windows, made for IT technicians and whoever looks after a small office network. It finds every device, tells you what each one is, checks its open ports and points out the loose threads: the services that put the network at risk.
 
@@ -29,8 +29,10 @@ The program follows a layered architecture where each layer only imports from th
 - **Automatic range:** the app detects the network you are on and keeps the range up to date when you move to another network; a range you type yourself is kept.
 - **Scan options:** network adapter selector, timeout, thread count, hostname resolution and model identification toggles.
 - **Results:** sortable, multi-select grid with name, IP, type, **brand & model**, open ports, risk and MAC (Ctrl+C copies rows for Excel) where each device expands to its services and **shared folders**, plus a details panel with everything known about the device (including serial number, firmware and admin page when it announces them), what it announced, its services and its security findings.
-- **Security checks** after every scan, read-only and with short timeouts: obsolete or expired TLS and self-signed certificates, login pages over plain HTTP, anonymous FTP, SMBv1, ports opened on the router through UPnP, devices other than the router answering DNS, outdated software (OpenSSH, Dropbear, vsFTPd, ProFTPD, Apache, IIS) and signs of ARP spoofing (router MAC changed, one MAC on several IPs). No password guessing. Skip them on the command line with `--no-checks`.
+- **Security checks** after every scan, read-only and with short timeouts: obsolete or expired TLS and self-signed certificates, login pages over plain HTTP, anonymous FTP, SMBv1, SNMP answering with the default community, ports opened on the router through UPnP, devices other than the router answering DNS, outdated software (OpenSSH, Dropbear, vsFTPd, ProFTPD, Apache, IIS) and signs of ARP spoofing (router MAC changed, one MAC on several IPs). No password guessing. Skip them on the command line with `--no-checks`.
 - **Overview page:** the network in numbers: devices, open ports, at risk, new and gone; bars by device type, vendor, risk level and most exposed services; and the number of devices per scan over the scan history (every complete scan is kept in `~/.weftscan/history/`, newest 200).
+- **Device inventory and history:** every device's first and last sighting, times seen and IP addresses used; devices not seen in the current scan can be shown in grey; *View › Compare scans…* lists what changed between any two saved scans.
+- **Alerts:** new devices, a risk that went up or a watched host going down flash the taskbar and mark the window title while WeftScan is in the background.
 - **Change detection:** devices never seen before are flagged **NEW**, devices that stopped answering are listed as **gone** (Ctrl+D), and an optional **auto-rescan** (every 5-60 min) alerts you when something changes.
 - **Your own names:** give any device a custom name and a note (F2); they follow its MAC address even when its IP changes. Favorites (★) are remembered between sessions.
 - **Command line:** scan without the window and export to CSV/JSON, e.g. for scheduled tasks (see below).
@@ -39,6 +41,7 @@ The program follows a layered architecture where each layer only imports from th
 - **Monitor tab:** continuous reachability checks with a summary line, latency, uptime and loss statistics, p95 and jitter per host, a latency chart of the selected host, CSV export, one-click *Watch all scanned devices*, an event log and an alert sound when a host goes down.
 - **Files:** save results as CSV or JSON, **reopen saved JSON results** later (File › Open results), and HTML / PDF security reports with a statistics section.
 - **Languages:** English, Español, Português, Français and Deutsch (*Settings › Language*, applied at once without restarting); security reports follow the chosen language. Diagnostic tool output stays in English.
+- **Appearance:** light, dark or same as Windows (*Settings › Appearance*), applied at once.
 - Remembers window size and position, recent address ranges and options; keyboard shortcuts for every main action.
 - No persistent database and no network protocol of its own beyond local scanning; preferences live in `~/.weftscan/settings.json`.
 - Responsible use: the tool probes other machines and must only be used with permission.

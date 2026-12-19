@@ -35,6 +35,8 @@ This guide helps you install and run WeftScan locally.
 
 ## First scan
 
+The [user guide](user-guide.md) covers every page in detail; the steps below are the short version.
+
 1. The range of your local network is filled in automatically
    (for example `192.168.1.0/24`). You can also pick an adapter or type
    any range: `10.0.0.1-50`, `192.168.1.10`, or several separated by commas.

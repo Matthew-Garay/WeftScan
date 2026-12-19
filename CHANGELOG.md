@@ -1,5 +1,26 @@
 # Changelog
 
+## 5.0.0
+
+- **Device inventory:** the details panel shows when a device was first and
+  last seen, how many scans found it and every IP it used. *View › Show
+  devices not seen in this scan* adds, in grey, known devices that did not
+  answer.
+- **Compare scans:** *View › Compare scans…* picks any two saved scans and
+  lists devices that appeared or left, ports opened or closed and risk
+  changes.
+- **SNMP check:** one read-only SNMPv2c request with the community
+  `public`; a device that answers shows its SNMP name and description
+  (often model and firmware) and gets a medium finding.
+- **Dark theme:** *Settings › Appearance* — Light, Dark or Same as Windows
+  (the default), applied live; both palettes keep 4.5:1 text contrast, with
+  a dark icon set and a dark title bar where Windows allows.
+- **Alerts:** new devices, a risk increase since the previous scan of the
+  same range, or a watched host going down flash the taskbar button and
+  mark the title "(!)" while the window is in the background.
+- **User guide** in `docs/user-guide.md`, with screenshots.
+- Inside: `ui.py` split into menus, device actions and reports modules.
+
 ## 4.3.0
 
 - **Security checks** run after every scan (new "Running security checks"
