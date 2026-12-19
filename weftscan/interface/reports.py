@@ -5,19 +5,21 @@ Part of :class:`ui.ScannerApp`; split out of ui.py so each file has one job.
 
 from __future__ import annotations
 
+import logging
 import os
 import tkinter as tk
 from datetime import datetime
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
-from ..i18n import tr
+
 from ..actions.exporter import export as export_devices
 from ..actions.exporter import load_json
+from ..actions.history import device_identity, export_inventory
 from ..core.models import APP_NAME
+from ..i18n import tr
 from . import theme
-from .widgets import ip_key
-import logging
 from .constants import TAB_SCANNER
+from .widgets import ip_key
 
 logger = logging.getLogger(__name__)
 
@@ -32,6 +34,28 @@ class ReportsMixin:
                                    parent=self)
             return False
         return True
+
+    def _export_inventory(self) -> None:
+        """Every device the history has seen, as CSV for a spreadsheet."""
+        if not self._inventory:
+            messagebox.showinfo(APP_NAME, tr("Run a complete scan first: the inventory is built "
+                                             "from the saved scans."), parent=self)
+            return
+        path = filedialog.asksaveasfilename(
+            parent=self, title=tr("Export inventory"), defaultextension=".csv",
+            initialfile=f"weftscan_inventory_{datetime.now():%Y%m%d}",
+            filetypes=[("CSV", "*.csv")])
+        if not path:
+            return
+        names = {(key.upper() if ":" in key else key): label.get("name", "")
+                 for key, label in self.settings.device_labels.items()}
+        present = {device_identity(d) for d in self._devices.values()}
+        try:
+            written = export_inventory(self._inventory, path, names=names, present=present)
+        except OSError as exc:
+            messagebox.showerror(APP_NAME, tr("Could not save: {0}").format(exc), parent=self)
+            return
+        self._set_status(tr("Saved {0} devices to {1}").format(len(self._inventory), written))
 
     def _export(self) -> None:
         if self._scanning or not self._require_devices():

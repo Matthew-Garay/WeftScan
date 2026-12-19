@@ -92,6 +92,23 @@ class History(unittest.TestCase):
         self.assertEqual(diff.risk, {"10.0.0.1": (7, 22)})
         self.assertTrue(history.compare_scans(after, after).is_empty)
 
+    def test_inventory_csv(self):
+        import csv
+        tv = Device(ip_address="10.0.0.79", mac_address="AA:00:00:00:00:79", category="tv",
+                    vendor="Sony Corporation", model="BRAVIA 4K VH2")
+        history.save_scan([tv], {}, folder=self.folder, when=datetime(2026, 12, 1, 9))
+        history.save_scan([tv], {}, folder=self.folder, when=datetime(2026, 12, 2, 9))
+        path = history.export_inventory(history.inventory(folder=self.folder),
+                                        self.folder / "inventory", names={"AA:00:00:00:00:79": "Living room TV"},
+                                        present={"AA:00:00:00:00:79"})
+        rows = list(csv.DictReader(path.open(encoding="utf-8-sig")))
+        self.assertEqual(path.suffix, ".csv")
+        self.assertEqual(rows[0]["name"], "Living room TV")
+        self.assertEqual((rows[0]["first_seen"], rows[0]["last_seen"], rows[0]["times_seen"]),
+                         ("2026-12-01 09:00", "2026-12-02 09:00", "2"))
+        self.assertEqual((rows[0]["ips"], rows[0]["in_last_scan"], rows[0]["model"]),
+                         ("10.0.0.79", "yes", "BRAVIA 4K VH2"))
+
     def test_no_folder_means_no_history(self):
         self.assertEqual(history.load_history(folder=self.folder / "missing"), [])
 
@@ -186,6 +203,17 @@ class WindowSavesCompleteScans(unittest.TestCase):
         self.assertEqual([row[0] for row in dialog.rows], ["New"])
         self.assertIn("10.0.0.40", dialog.rows[0][1])
         dialog.destroy()
+
+    def test_file_menu_exports_the_inventory(self):
+        from unittest import mock
+        target = Path(self._tmp.name) / "out" / "inventory.csv"
+        with mock.patch.object(ui.messagebox, "showinfo") as info:
+            self.app._export_inventory()                    # nothing saved yet: explains
+        info.assert_called_once()
+        self._scan_devices("Finished", Device(ip_address="10.0.0.9", mac_address="AA:00:00:00:00:09"))
+        with mock.patch("tkinter.filedialog.asksaveasfilename", return_value=str(target)):
+            self.app._export_inventory()
+        self.assertIn("AA:00:00:00:00:09", target.read_text(encoding="utf-8-sig"))
 
 
 if __name__ == "__main__":

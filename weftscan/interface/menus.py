@@ -36,6 +36,7 @@ class MenusMixin:
                            command=self._open_results)
         m_file.add_command(label=tr("Save results as…"), accelerator="Ctrl+S",
                            command=self._export)
+        m_file.add_command(label=tr("Export inventory…"), command=self._export_inventory)
         m_file.add_command(label=tr("Security report…"), accelerator="Ctrl+P",
                            command=self._report)
         m_file.add_separator()

@@ -7,6 +7,7 @@ the window, so every point of a trend covers the whole range.
 
 from __future__ import annotations
 
+import csv
 import logging
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -140,3 +141,32 @@ def compare_scans(older: list[Device], newer: list[Device]) -> ScanDiff:
         if now.risk_score != then.risk_score:
             diff.risk[now.ip_address] = (then.risk_score, now.risk_score)
     return diff
+
+
+INVENTORY_COLUMNS = ("identity", "name", "type", "vendor", "model", "first_seen", "last_seen",
+                     "times_seen", "ips", "last_ip", "in_last_scan")
+
+
+def export_inventory(records: dict[str, SeenRecord], path: str | Path,
+                     names: dict[str, str] | None = None, present: set[str] | None = None) -> Path:
+    """Every device ever seen as CSV (UTF-8 with BOM, so Excel opens accents right).
+
+    ``names`` maps identity -> the user's own name; ``present`` holds the
+    identities found by the scan on screen.
+    """
+    target = Path(path).with_suffix(".csv")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    names, present = names or {}, present or set()
+    ordered = sorted(records.items(), key=lambda item: item[1].last_seen, reverse=True)
+    with target.open("w", newline="", encoding="utf-8-sig") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(INVENTORY_COLUMNS)
+        for key, record in ordered:
+            device = record.device
+            writer.writerow([key, names.get(key) or device.hostname, device.category,
+                             device.vendor, device.model,
+                             f"{record.first_seen:%Y-%m-%d %H:%M}",
+                             f"{record.last_seen:%Y-%m-%d %H:%M}", record.times_seen,
+                             " ".join(record.ips), device.ip_address,
+                             "yes" if key in present else "no"])
+    return target
