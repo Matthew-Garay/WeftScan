@@ -25,7 +25,7 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from weftscan.interface.theme import PALETTE  # noqa: E402
+from weftscan.interface.theme import DARK, PALETTE  # noqa: E402
 
 OUT = ROOT / "weftscan" / "assets" / "icons"
 GRID = 64
@@ -55,11 +55,11 @@ BADGE_SIZES = (8, 10, 12, 16)
 class Pen:
     """Drawing helpers in 64-unit grid coordinates."""
 
-    def __init__(self, stroke: float = 4.0, colour=INK) -> None:
+    def __init__(self, stroke: float = 4.0, colour=None) -> None:
         self.image = Image.new("RGBA", (CANVAS, CANVAS), (0, 0, 0, 0))
         self.draw = ImageDraw.Draw(self.image)
         self.width = int(stroke * OVERSAMPLE)
-        self.colour = colour
+        self.colour = colour or INK      # read at draw time: the dark pass swaps it
 
     @staticmethod
     def _xy(*values: float) -> list[float]:
@@ -463,7 +463,8 @@ def save(image: Image.Image, name: str, sizes) -> None:
         image.resize((size, size), Image.LANCZOS).save(OUT / f"{name}_{size}.png")
 
 
-def main() -> None:
+def draw_glyphs() -> None:
+    """Device, interface and badge icons into OUT, in the current INK and ACCENT."""
     OUT.mkdir(parents=True, exist_ok=True)
     for old in OUT.glob("*.png"):
         old.unlink()
@@ -477,6 +478,16 @@ def main() -> None:
         save(pen.image, name, ROW_SIZES)
     for name, colour in BADGES.items():
         save(badge(colour, star=name == "favorite"), f"badge_{name}", BADGE_SIZES)
+
+
+def main() -> None:
+    global OUT, INK, ACCENT
+    draw_glyphs()
+    light = (OUT, INK, ACCENT)
+    # The same set in light ink for the dark palette (theme.ICON_DIR_DARK).
+    OUT, INK, ACCENT = OUT.with_name("icons_dark"), rgba(DARK.ink), rgba(DARK.accent)
+    draw_glyphs()
+    OUT, INK, ACCENT = light
     mark = app_mark()
     assets = OUT.parent
     mark.resize((64, 64), Image.LANCZOS).save(assets / "icon.png")
@@ -484,6 +495,8 @@ def main() -> None:
         assets / "icon.ico", sizes=[(16, 16), (20, 20), (24, 24), (32, 32), (48, 48), (64, 64),
                                      (256, 256)])
     save(mark, "app", (16, 20, 24, 32, 48))
+    for size in (16, 20, 24, 32, 48):            # the mark is the same in both palettes
+        mark.resize((size, size), Image.LANCZOS).save(OUT.with_name("icons_dark") / f"app_{size}.png")
     mark.resize((256, 256), Image.LANCZOS).save(ROOT / "docs" / "logo.png")   # README
     brand_kit()
     sheet = Image.new("RGBA", (8 + 56 * 9, 8 + 56 * 4), WHITE)

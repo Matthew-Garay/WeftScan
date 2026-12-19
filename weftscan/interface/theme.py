@@ -84,7 +84,18 @@ class Palette:
         return self.paper
 
 
-PALETTE = Palette()
+LIGHT = Palette()
+#: The same roles at night: light ink on deep indigo-grey; the accent is lifted
+#: so white button text keeps 4.5:1 and bars stay visible on the dark paper.
+DARK = Palette(
+    ink="#E6E8EF", ink_2="#B8BDCC", ink_3="#9298AB",
+    paper="#1C2030", chrome="#151924", hairline="#2E3447", hover="#262B3D",
+    accent="#596ED6", accent_hover="#6A7FE3", accent_soft="#252E57", accent_muted="#6E7CB8",
+    ok="#52B788", warn="#E3A63B", danger="#EE7666", new="#E6E8EF",
+    row_alt="#212637", empty_cell="#2A3042",
+)
+#: The palette in use; every widget reads it when it draws.
+PALETTE = LIGHT
 
 #: Wordmark and titles: Bahnschrift ships with Windows 10 and 11. Where it is
 #: missing :func:`setup_style` uses ``UI_FONT_BOLD``'s family, one point smaller.
@@ -103,6 +114,28 @@ MONO_FONT = ("Consolas", 10)
 SCALE = 1.0
 
 ICON_DIR = Path(__file__).resolve().parents[1] / "assets" / "icons"
+#: Same icons drawn in light ink for the dark palette.
+ICON_DIR_DARK = ICON_DIR.with_name("icons_dark")
+APPEARANCES = ("light", "dark", "system")
+
+
+def system_prefers_dark() -> bool:
+    """Windows' "app mode" setting; light anywhere it cannot be read."""
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                            r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize") as key:
+            return winreg.QueryValueEx(key, "AppsUseLightTheme")[0] == 0
+    except (ImportError, OSError):
+        return False
+
+
+def use(appearance: str) -> Palette:
+    """Make "light", "dark" or "system" the palette every widget draws with."""
+    global PALETTE
+    dark = appearance == "dark" or (appearance == "system" and system_prefers_dark())
+    PALETTE = DARK if dark else LIGHT
+    return PALETTE
 
 
 def px(value: float) -> int:
@@ -266,7 +299,7 @@ class Icons:
     BADGES = ("online", "new", "risk", "danger", "favorite")
 
     def __init__(self, folder: Path | None = None) -> None:
-        self._folder = folder or ICON_DIR
+        self._folder = folder or (ICON_DIR_DARK if PALETTE is DARK else ICON_DIR)
         self._cache: dict[tuple, tk.PhotoImage] = {}
         self.row_size = _pick_size(20, self.ROW_SIZES)
         self.ui_size = _pick_size(16, self.ROW_SIZES)
@@ -330,4 +363,17 @@ def enable_dpi_awareness() -> None:
 
         ctypes.windll.shcore.SetProcessDpiAwareness(1)
     except (AttributeError, OSError):
+        pass
+
+
+def apply_title_bar(root: tk.Misc) -> None:
+    """Dark or light window title bar to match the palette (Windows 10 20H1+)."""
+    try:
+        import ctypes
+        hwnd = int(root.wm_frame(), 16)
+        value = ctypes.c_int(1 if PALETTE is DARK else 0)
+        # 20 = DWMWA_USE_IMMERSIVE_DARK_MODE; older builds ignore it.
+        ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, 20, ctypes.byref(value),
+                                                   ctypes.sizeof(value))
+    except (AttributeError, OSError, ValueError, tk.TclError):
         pass

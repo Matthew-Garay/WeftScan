@@ -156,6 +156,7 @@ class ScannerApp(tk.Tk):
         self.title(APP_NAME)
         self.settings = settings if settings is not None else Settings.load()
         self.settings.language = i18n.set_language(self.settings.language)
+        theme.use(self.settings.appearance)
         theme.setup_style(self)
         self.icons = theme.Icons()
         self._set_window_icon()
@@ -216,6 +217,7 @@ class ScannerApp(tk.Tk):
         self._detect_network()
         self.protocol("WM_DELETE_WINDOW", self.destroy)
         self.deiconify()
+        theme.apply_title_bar(self)
         if self.settings.window_zoomed:
             try:
                 self.state("zoomed")
@@ -356,6 +358,12 @@ class ScannerApp(tk.Tk):
             m_lang.add_radiobutton(label=name, value=code, variable=self._language_var,
                                    command=self._change_language)
         m_cfg.add_cascade(label=tr("Language"), menu=m_lang)
+        m_look = tk.Menu(m_cfg, tearoff=0)
+        self._appearance_var = tk.StringVar(self, value=self.settings.appearance)
+        for code, name in (("light", "Light"), ("dark", "Dark"), ("system", "Same as Windows")):
+            m_look.add_radiobutton(label=tr(name), value=code, variable=self._appearance_var,
+                                   command=self._change_appearance)
+        m_cfg.add_cascade(label=tr("Appearance"), menu=m_look)
         if sys.platform == "win32" and not self._elevated:
             m_cfg.add_separator()
             m_cfg.add_command(label=tr("Restart as administrator"), command=self._restart_elevated)
@@ -1832,6 +1840,19 @@ class ScannerApp(tk.Tk):
             return
         self._apply_language()
 
+    def _change_appearance(self) -> None:
+        """Light, dark or Windows' choice, applied at once like the language."""
+        code = self._appearance_var.get()
+        if code == self.settings.appearance and not self._language_pending:
+            return
+        self.settings.appearance = code
+        self.settings.save()
+        if self._scanning:
+            self._language_pending = True
+            self._set_status(tr("The new appearance will apply when the scan ends"))
+            return
+        self._apply_language()
+
     def _apply_language(self) -> None:
         """Rebuild every widget in the chosen language, keeping all state.
 
@@ -1841,6 +1862,11 @@ class ScannerApp(tk.Tk):
         """
         self._language_pending = False
         i18n.set_language(self.settings.language)
+        # The same rebuild applies the appearance: palette, ttk styles and icons.
+        theme.use(self.settings.appearance)
+        theme.setup_style(self)
+        theme.apply_title_bar(self)
+        self.icons = theme.Icons()
         self._save_options()
         page = self._tabview._current
         range_text, search = self._range_entry.get(), self._filter_entry.get()
