@@ -64,13 +64,22 @@ from ..core.utils import (
 )
 from ..nettools.profiles import CUSTOM, PROFILES, get_profile, parse_ports
 from . import theme
-from .constants import APP_AUTHOR, TAB_FAVORITES, TAB_MONITOR, TAB_OVERVIEW, TAB_SCANNER, TAB_TOOLS
+from .constants import (
+    APP_AUTHOR,
+    TAB_FAVORITES,
+    TAB_MONITOR,
+    TAB_OVERVIEW,
+    TAB_SCANNER,
+    TAB_TOOLS,
+    TAB_WIFI,
+)
 from .device_actions import DeviceActionsMixin
 from .menus import MenusMixin
 from .reports import ReportsMixin
 from .theme import flash_taskbar
 from .monitor_tab import MonitorTab
 from .overview_tab import OverviewTab
+from .wifi_tab import WifiTab
 from . import settings as settings_module
 from .settings import Settings
 from .tools_tab import ToolsTab
@@ -292,6 +301,7 @@ class ScannerApp(MenusMixin, DeviceActionsMixin, ReportsMixin, tk.Tk):
         favs_view = self._tabview.add_tab(TAB_FAVORITES, "nav_favorites")
         tools_view = self._tabview.add_tab(TAB_TOOLS, "nav_tools")
         monitor_view = self._tabview.add_tab(TAB_MONITOR, "nav_monitor")
+        wifi_view = self._tabview.add_tab(TAB_WIFI, "nav_wifi")
         self._tabview.set(TAB_SCANNER)
 
         self._build_devices_view(devices_view)
@@ -300,6 +310,8 @@ class ScannerApp(MenusMixin, DeviceActionsMixin, ReportsMixin, tk.Tk):
         pad = theme.px(16)
         self._overview = OverviewTab(overview_view, self.icons)
         self._overview.pack(fill="both", expand=True, padx=pad, pady=(pad, theme.px(10)))
+        self._wifi = WifiTab(wifi_view, self.icons)
+        self._wifi.pack(fill="both", expand=True, padx=pad, pady=(pad, theme.px(10)))
         self._tools = ToolsTab(tools_view, on_status=self._set_status, state=self._tools_state)
         self._tools.pack(fill="both", expand=True, padx=pad, pady=(pad, theme.px(10)))
         self._monitor = MonitorTab(

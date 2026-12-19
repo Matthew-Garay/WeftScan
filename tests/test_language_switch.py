@@ -144,7 +144,10 @@ class LiveSwitch(unittest.TestCase):
     def test_switch_relabels_without_restart(self):
         self.assertEqual(self._first_menu(), "File")
         self._switch("es")
-        self.popen.assert_not_called()
+        # Other pages run tools (the Wi-Fi page asks netsh); none may relaunch WeftScan.
+        relaunches = [c for c in self.popen.call_args_list
+                      if "weftscan" in " ".join(map(str, c.args[0] if c.args else []))]
+        self.assertEqual(relaunches, [])
         self.assertEqual(self._first_menu(), "Archivo")
         self.assertEqual(self.app._summary_label.cget("text"),
                          "Presione Escanear para encontrar los dispositivos de su red.")

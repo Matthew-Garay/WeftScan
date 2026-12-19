@@ -274,6 +274,13 @@ def nav_overview(p: Pen):
         p.rect(x0, top, x0 + 10, 54, r=2)
 
 
+def nav_wifi(p: Pen):
+    """Three arcs over a dot: the Wi-Fi page."""
+    for r in (24, 16, 8):
+        p.arc(32, 46, r, 225, 315)
+    p.dot(32, 46, r=3.2)
+
+
 def nav_monitor(p: Pen):
     p.line((5, 34), (18, 34), (24, 18), (34, 50), (41, 28), (46, 34), (59, 34))
 
@@ -316,7 +323,7 @@ def service(p: Pen):
 INTERFACE = {
     "folder": folder, "service": service,
     "nav_devices": nav_devices, "nav_favorites": nav_favorites, "nav_tools": nav_tools,
-    "nav_monitor": nav_monitor, "nav_overview": nav_overview, "scan": tool_scan, "stop": tool_stop,
+    "nav_monitor": nav_monitor, "nav_overview": nav_overview, "nav_wifi": nav_wifi, "scan": tool_scan, "stop": tool_stop,
     "options": tool_options, "export": tool_export, "report": tool_report,
 }
 
