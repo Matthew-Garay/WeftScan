@@ -13,8 +13,8 @@ from .overview_tab import BarChart
 from .widgets import scrolled
 
 #: Network table columns: (key, heading, width).
-COLUMNS = (("ssid", "Network", 220), ("signal", "Signal", 70), ("channel", "Channel", 70),
-           ("band", "Band", 80), ("security", "Security", 260))
+COLUMNS = (("ssid", "Network", 150), ("signal", "Signal", 55), ("channel", "Channel", 60),
+           ("band", "Band", 65), ("security", "Security", 250))
 
 
 class WifiTab(ttk.Frame):

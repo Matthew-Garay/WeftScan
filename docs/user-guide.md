@@ -69,6 +69,9 @@ identification and an **auto-rescan** every 5-60 minutes.
   scan* (Ctrl+D) lists new and missing ones.
 - *View › Show devices not seen in this scan* adds, in grey, the devices
   the history knows that did not answer this time.
+- *Rename…* (F2) also has a **Type** picker: when WeftScan guesses wrong (a
+  sleeping TV that only answers like a phone), pick the right type; it sticks
+  to the device's MAC for every later scan. *Automatic* goes back to the guess.
 - **Right-click** a device to open its web page, Remote Desktop, SSH or
   shared folders, rescan it, run a tool against it, add it to the monitor,
   rename it (F2), or use **Power**: Wake-on-LAN, and shut down / restart /
@@ -83,16 +86,27 @@ new and gone; bar charts by device type, vendor, risk level and most
 exposed services; and **Devices per scan** over the saved history (hover a
 point to read it).
 
-## 5. History and comparing scans
+## 5. Network map
+
+![Network map](screenshots/map.png)
+
+The router sits in the middle and every device around it, grouped by type
+(two rings on a large network). Devices with a medium or high risk get a
+coloured halo and the level written under their name. Hover a device to see
+its address; click it to open it in the Devices table.
+
+## 6. History and comparing scans
 
 Every **complete** scan (not stopped, not partial) is saved to the history;
 the newest 200 are kept. *View › Compare scans…* picks any two of them and
 lists what changed: devices that appeared or left, ports opened or closed,
-and risk that moved.
+and risk that moved. *File › Export inventory…* saves every device the
+history has seen as CSV (name, type, vendor, model, first and last sighting,
+times seen, IPs used, and whether the current scan found it).
 
 ![Compare scans dialog](screenshots/compare.png)
 
-## 6. Security checks
+## 7. Security checks
 
 After the port sweep WeftScan looks for common problems. Nothing guesses a
 password and nothing changes a device; every probe gives up after a few
@@ -113,7 +127,7 @@ seconds.
 Each finding adds to the device's **risk score** (High ≥ 70, Medium ≥ 40,
 Low above 0), which drives the Risk column, the Overview and the reports.
 
-## 7. Monitor
+## 8. Monitor
 
 ![Monitor page](screenshots/monitor.png)
 
@@ -124,7 +138,7 @@ checks stay under), **jitter** (how much latency jumps between checks),
 uptime, checks and losses. Select a host to see its latency chart. **Export
 CSV** saves the table.
 
-## 8. Alerts
+## 9. Alerts
 
 When a complete scan finds **new devices**, a device's **risk goes up**
 compared with the previous scan of the same range, or a watched host **goes
@@ -132,15 +146,35 @@ down**, WeftScan beeps. If the window is not in front it also flashes its
 taskbar button and shows **(!)** with the reason in its title until you come
 back to it. The first scan of a range never alerts: it is the baseline.
 
-## 9. Tools
+## 10. Wi-Fi
 
-The **Tools** page bundles everyday diagnostics: ping, traceroute, port
+![Wi-Fi page](screenshots/wifi.png)
+
+The **Wi-Fi** page reads Windows' own Wi-Fi information (no extra software):
+
+- **Your connection:** network, signal (and RSSI in dBm), band, channel,
+  Wi-Fi standard, security and the negotiated receive / send speed, for each
+  Wi-Fi adapter.
+- **Networks around you,** strongest first. Open networks and outdated
+  security (WEP, WPA, TKIP) are shown in red with the reason.
+- **Access points per channel** for 2.4 and 5 GHz, and **channel advice**:
+  the least crowded channel, weighed by how strong the neighbours are, and
+  whether your router should move to it.
+
+If no networks appear, Windows may need *Location* turned on for apps to
+list them. Press **Refresh** to read again.
+
+## 11. Tools
+
+The **Tools** page bundles everyday diagnostics: **internet test** (public
+IP and country, latency, jitter, download and upload speed, measured against
+speed.cloudflare.com only when you run it), ping, traceroute, port
 check, shared folders, Wake-on-LAN, DNS lookup, reverse DNS, DNS summary,
 mail security (SPF, DMARC, MX), zone transfer, WHOIS, TLS certificate, HTTP
 security headers, subnet calculator and split, IP-in-network, network
 adapters, ARP table, listening ports and local exposure (VPNs and proxies).
 
-## 10. Results and reports
+## 12. Results and reports
 
 - *File › Save results as…* (Ctrl+S) writes CSV or JSON; *File › Open
   results…* (Ctrl+O) reopens a JSON file later.
@@ -148,7 +182,7 @@ adapters, ARP table, listening ports and local exposure (VPNs and proxies).
   headline figures, devices by type, most exposed services and the full
   inventory, in the interface language.
 
-## 11. Language and appearance
+## 13. Language and appearance
 
 - *Settings › Language*: English, Español, Português, Français, Deutsch.
 - *Settings › Appearance*: Light, Dark or Same as Windows.
@@ -159,7 +193,7 @@ to end.
 
 ![Dark appearance](screenshots/dark.png)
 
-## 12. Command line
+## 14. Command line
 
 `python -m weftscan` with arguments scans without the window and prints a
 table; see the README's *Command-line mode* for examples. `--no-checks`
@@ -167,7 +201,7 @@ skips the security checks, `-o file.csv -o file.json` saves results and
 `--fail-on-risk 40` makes the exit code 3 when a host scores 40 or more, for
 scheduled tasks.
 
-## 13. Troubleshooting
+## 15. Troubleshooting
 
 | Symptom | Cause and fix |
 |---|---|
@@ -176,3 +210,5 @@ scheduled tasks.
 | The range is a huge VPN network | Pick your Wi-Fi or Ethernet adapter in Options |
 | No security findings | Good news, or the device's services are not reachable from your PC |
 | "Windows protected your PC" | The exe is not signed: More info → Run anyway |
+| Wi-Fi page lists no networks | Turn on Location for apps in Windows settings, then Refresh |
+| A device keeps the wrong type | Rename… (F2) › Type |

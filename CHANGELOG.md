@@ -1,5 +1,19 @@
 # Changelog
 
+## 5.1.0
+
+- **Wi-Fi analyzer** page: your connection (signal and RSSI, band, channel,
+  standard, security, receive / send speed), the networks around with open
+  or outdated security in red, access points per channel for 2.4 and 5 GHz,
+  and the least crowded channel weighed by signal. Reads `netsh wlan` in any
+  Windows language.
+- **Internet test** in Tools: public IP and country, latency and jitter, and
+  download / upload speed against speed.cloudflare.com, only when asked.
+- **Network map** page: the router in the middle, devices grouped by type
+  around it, risk marked with a halo and a label; click to open a device.
+- **Correct a device's type** in Rename… (F2); the choice follows the MAC.
+- **File › Export inventory…**: every device the history has seen, as CSV.
+
 ## 5.0.0
 
 - **Device inventory:** the details panel shows when a device was first and
