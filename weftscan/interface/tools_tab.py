@@ -19,7 +19,7 @@ from typing import Callable
 
 from ..i18n import tr
 from ..core.models import ToolResult
-from ..nettools import tools
+from ..nettools import speedtest, tools
 from ..nettools.profiles import parse_ports
 from . import theme
 from .widgets import scrolled, text_box
@@ -122,6 +122,10 @@ TOOLS: tuple[Tool, ...] = (
           Field("cidr", "Network", "192.168.1.0/24")),
          lambda v: tools.ip_in_network(v["ip"], v["cidr"])),
     # -- This computer --------------------------------------------------- #
+    Tool("Internet test", "Connectivity",
+         "Public IP, latency, jitter and download / upload speed "
+         "(measured against speed.cloudflare.com).",
+         (), lambda v: speedtest.internet_test(), needs_input=False),
     Tool("Network adapters", "This computer", "Local interfaces, networks and gateway.",
          (), lambda v: tools.local_adapters(), needs_input=False),
     Tool("ARP table", "This computer", "MAC addresses this computer has learned.",
