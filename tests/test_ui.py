@@ -211,6 +211,21 @@ class Labels(WindowTestCase):
         self._pump(ScannerEvent("Device", device=_device("10.0.0.44", mac="AA:00:00:00:00:04")))
         self.assertEqual(self.app._tree.row_values("10.0.0.44")[0], "Printer")
 
+    def test_a_corrected_type_sticks_to_the_mac_across_scans(self):
+        # A sleeping TV answers only ARP and is guessed "phone" from its vendor.
+        tv = _device("10.0.0.79", mac="AA:00:00:00:00:79")
+        tv.category = "phone"
+        self._pump(ScannerEvent("Device", device=tv))
+        self.app.set_label("10.0.0.79", "", "", category="tv")
+        self.assertEqual(self.app._devices["10.0.0.79"].category, "tv")
+        self.assertEqual(Settings.load().device_labels["AA:00:00:00:00:79"],
+                         {"name": "", "note": "", "type": "tv"})
+        again = _device("10.0.0.80", mac="AA:00:00:00:00:79")      # next scan, new IP
+        again.category = "phone"
+        self._pump(ScannerEvent("Device", device=again))
+        self.assertEqual(self.app._devices["10.0.0.80"].category, "tv")
+        self.assertEqual(self.app._tree.row_values("10.0.0.80")[2], "TV")
+
     def test_clearing_both_fields_removes_the_label(self):
         self._pump(ScannerEvent("Device", device=_device("10.0.0.3", "cam")))
         self.app.set_label("10.0.0.3", "Cam")

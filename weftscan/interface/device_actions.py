@@ -18,6 +18,7 @@ from ..core.models import APP_NAME
 from ..nettools import tools as nettools
 from .widgets import TREE_COLUMNS, device_key, device_row, ip_key, open_ports
 from .constants import SMB_PORTS, TAB_MONITOR, TAB_TOOLS
+from ..core.devicetype import CATEGORY_NAMES
 
 
 class DeviceActionsMixin:
@@ -81,13 +82,23 @@ class DeviceActionsMixin:
         note = ttk.Entry(frame, width=40)
         note.grid(row=2, column=1, sticky="ew", pady=2)
         note.insert(0, current.get("note", ""))
+        ttk.Label(frame, text=tr("Type:")).grid(row=3, column=0, sticky="w", padx=(0, 8))
+        # Display name -> category key; "Automatic" keeps WeftScan's own guess.
+        choices = {tr("Automatic"): ""}
+        choices.update(sorted(((tr(label), key) for key, label in CATEGORY_NAMES.items()
+                               if key not in ("this_computer", "unknown")),
+                              key=lambda item: item[0]))
+        kind = ttk.Combobox(frame, values=list(choices), state="readonly", width=38)
+        kind.grid(row=3, column=1, sticky="ew", pady=2)
+        kind.set(next((label for label, key in choices.items()
+                       if key and key == current.get("type")), tr("Automatic")))
 
         def save() -> None:
-            self.set_label(ip, name.get(), note.get())
+            self.set_label(ip, name.get(), note.get(), category=choices.get(kind.get(), ""))
             window.destroy()
 
         buttons = ttk.Frame(frame)
-        buttons.grid(row=3, column=0, columnspan=2, sticky="e", pady=(12, 0))
+        buttons.grid(row=4, column=0, columnspan=2, sticky="e", pady=(12, 0))
         ttk.Button(buttons, text=tr("OK"), default="active", command=save).pack(side="left")
         ttk.Button(buttons, text=tr("Cancel"), command=window.destroy).pack(side="left", padx=(6, 0))
         window.bind("<Return>", lambda _e: save())
@@ -95,15 +106,19 @@ class DeviceActionsMixin:
         window.after(50, lambda: (window.focus_force(), name.focus_set(),
                                   name.select_range(0, tk.END)))
 
-    def set_label(self, ip: str, name: str, note: str = "") -> None:
-        """Store (or clear, when both are empty) a device's custom name and note."""
+    def set_label(self, ip: str, name: str, note: str = "", category: str = "") -> None:
+        """Store (or clear, when all are empty) a device's name, note and corrected type."""
         device = self._devices.get(ip)
         if device is None:
             return
         key = device_key(device)
         name, note = name.strip(), note.strip()
-        if name or note:
-            self.settings.device_labels[key] = {"name": name, "note": note}
+        if name or note or category:
+            label = {"name": name, "note": note}
+            if category:
+                label["type"] = category
+                device.category = category
+            self.settings.device_labels[key] = label
         else:
             self.settings.device_labels.pop(key, None)
         self.settings.save()

@@ -904,6 +904,8 @@ class ScannerApp(MenusMixin, DeviceActionsMixin, ReportsMixin, tk.Tk):
         self._set_status(text + "…")
 
     def _on_device_event(self, device: Device) -> None:
+        # A type the user picked by hand beats the guess, scan after scan.
+        device.category = self._label_for(device).get("type") or device.category
         self._devices[device.ip_address] = device
         self._tree.set_alias(device.ip_address, self._label_for(device).get("name", ""))
         self._tree.upsert_device(device)
