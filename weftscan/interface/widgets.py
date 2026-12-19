@@ -27,6 +27,7 @@ from .. import i18n
 from ..i18n import tr
 from ..core.devicetype import category_name
 from ..actions.history import device_identity
+from ..analysis import portinfo
 from ..core.models import KNOWN_SERVICES, Device
 from . import theme
 
@@ -892,9 +893,17 @@ class DetailsPanel(ttk.Frame):
         return self._grid.insert("", "end", text=tr(title), values=("",), open=True,
                                  tags=("group",))
 
+    def _wrap(self) -> int:
+        """Characters that fit the value column as it is now (never above WRAP)."""
+        # The stretched column can be wider than what is visible: use the widget's own width.
+        visible = self._grid.winfo_width() - int(self._grid.column("#0", "width")) - theme.px(8)
+        if visible <= theme.px(40):          # not laid out yet
+            visible = int(self._grid.column("value", "width"))
+        return max(24, min(self.WRAP, visible // max(1, tkfont.Font(font=theme.UI_FONT).measure("n"))))
+
     def _row(self, parent: str, prop: str, value: str, tag: str = "prop") -> str:
         # Data such as host names has no catalogue entry and passes through unchanged.
-        lines = textwrap.wrap(tr(str(value)), self.WRAP) or [""]
+        lines = textwrap.wrap(tr(str(value)), self._wrap()) or [""]
         row = self._grid.insert(parent, "end", text=tr(prop), values=(lines[0],), tags=(tag,))
         for extra in lines[1:]:
             self._grid.insert(parent, "end", text="", values=(extra,), tags=(tag,))
@@ -963,7 +972,10 @@ class DetailsPanel(ttk.Frame):
         for port in ports:
             name = port.service or KNOWN_SERVICES.get(port.number, tr("Unknown service"))
             detail = port.version or port.banner[:80]
-            self._row(services, f"{port.number}/tcp", f"{name}  {detail}".strip())
+            row = self._row(services, f"{port.number}/tcp", f"{name}  {detail}".strip())
+            for extra in textwrap.wrap(portinfo.explain(port.number, dev.category), self._wrap()):
+                self._grid.insert(row, "end", text="", values=(extra,), tags=("muted",))
+            self._grid.item(row, open=True)
 
         risk = risk_label(dev.risk_score)
         security = self._group(tr("Security"))
@@ -978,7 +990,7 @@ class DetailsPanel(ttk.Frame):
             detail = (i18n.t(finding.detail_key, **finding.params)
                       if finding.detail_key else finding.detail)
             row = self._row(security, finding.severity.capitalize(), title, finding.severity)
-            for extra in textwrap.wrap(detail, self.WRAP):
+            for extra in textwrap.wrap(detail, self._wrap()):
                 self._grid.insert(row, "end", text="", values=(extra,), tags=("muted",))
         self._fit_label_column()
 

@@ -124,6 +124,8 @@ CATALOG: dict[str, str] = {
     'chk.old_version.detail': "Port {port} runs {product}, a release with known security flaws. Update the device's firmware or software.",
     'chk.gateway_mac.title': 'Router MAC address changed',
     'chk.gateway_mac.detail': 'The router answered from {new}; the previous scan saw {old}. A new router explains it; otherwise another device may be impersonating it (ARP spoofing).',
+    'chk.ip_conflict.title': 'IP address conflict',
+    'chk.ip_conflict.detail': '{macs} all answer for {ip}. Two devices with the same address cut each other off at random. Give one of them another address, or let the router assign both (DHCP).',
     'chk.shared_mac.title': 'One MAC address on several IPs',
     'chk.shared_mac.detail': '{mac} answers for {ips}. Some routers do this on purpose (proxy ARP), but it is also a sign of ARP spoofing.',
     'chk.tls_old.title': 'Obsolete TLS on port {port}',

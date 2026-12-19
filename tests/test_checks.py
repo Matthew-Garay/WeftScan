@@ -91,6 +91,19 @@ class Arp(unittest.TestCase):
         self.assertEqual(sorted(found), ["10.0.0.2", "10.0.0.3"])
         self.assertEqual(found["10.0.0.2"][0].severity, "medium")
 
+    def test_two_macs_answering_one_ip_is_a_conflict(self):
+        from weftscan.core.network import arp_answers
+        table, conflicts = arp_answers([("10.0.0.7", "aa:00:00:00:00:01"),
+                                        ("10.0.0.7", "AA:00:00:00:00:01"),
+                                        ("10.0.0.7", "cc:00:00:00:00:02"),
+                                        ("10.0.0.8", "dd:00:00:00:00:03")])
+        self.assertEqual(table, {"10.0.0.7": "AA:00:00:00:00:01", "10.0.0.8": "DD:00:00:00:00:03"})
+        self.assertEqual(conflicts, {"10.0.0.7": ["AA:00:00:00:00:01", "CC:00:00:00:00:02"]})
+        device = _device("10.0.0.7", mac="AA:00:00:00:00:01")
+        device.details["IP conflict"] = ", ".join(conflicts["10.0.0.7"])
+        [finding] = checks.arp_findings([device], "", "")["10.0.0.7"]
+        self.assertEqual((finding.title_key, finding.severity), ("chk.ip_conflict.title", "high"))
+
 
 class Probes(unittest.TestCase):
 

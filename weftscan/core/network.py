@@ -122,6 +122,21 @@ RETRY_MAX_PORTS = 256
 PORT_BATCH = 20000
 
 
+def arp_answers(pairs) -> tuple[dict[str, str], dict[str, list[str]]]:
+    """``{ip: mac}`` from ARP replies, plus the IPs more than one MAC claimed.
+
+    Two machines answering for one address is an IP conflict: both get cut
+    off at random, the classic "the Wi-Fi drops every few minutes".
+    """
+    seen: dict[str, list[str]] = {}
+    for ip, mac in pairs:
+        mac = mac.upper()
+        if mac not in seen.setdefault(ip, []):
+            seen[ip].append(mac)
+    table = {ip: macs[0] for ip, macs in seen.items()}
+    return table, {ip: macs for ip, macs in seen.items() if len(macs) > 1}
+
+
 class NetworkScanner:
     """
     Orchestrates discovery and port probing for a target range.
@@ -136,6 +151,8 @@ class NetworkScanner:
     def __init__(self, event_queue: queue.Queue[ScannerEvent] | None = None) -> None:
         self.event_queue: queue.Queue[ScannerEvent] = event_queue or queue.Queue()
         self._stop_event = threading.Event()
+        #: IP -> every MAC that answered the ARP sweep for it, when more than one did.
+        self.ip_conflicts: dict[str, list[str]] = {}
 
     # ------------------------------------------------------------------
     # Cancellation
@@ -263,6 +280,7 @@ class NetworkScanner:
     # ------------------------------------------------------------------
     def _discover(self, targets: list[str], request: ScanRequest) -> list[Device]:
         """ARP sweep first, then a reachability probe for the remaining IPs."""
+        self.ip_conflicts = {}
         arp_table = self._arp_sweep(targets, request.interface)
         pending = [ip for ip in targets if ip not in arp_table]
         reachable = self._probe_reachability(pending, request.port_timeout, request.concurrency)
@@ -290,6 +308,8 @@ class NetworkScanner:
                     is_vpn_active=is_ip_in_virtual_subnet(ip),
                 )
             )
+            if ip in self.ip_conflicts:
+                devices[-1].details["IP conflict"] = ", ".join(self.ip_conflicts[ip])
         # ICMP needs elevation; without it the TTL comes from the system ping
         # so the fingerprint still has something to work with.
         self._fill_missing_ttls(devices, min(request.port_timeout, 1.0))
@@ -427,8 +447,10 @@ class NetworkScanner:
                     verbose=0,
                     **({"iface": interface} if interface else {}),
                 )
-                for _request, response in answered:
-                    table[response[ARP].psrc] = response[Ether].src
+                pairs = [(r[ARP].psrc, r[Ether].src) for _request, r in answered]
+                found, conflicts = arp_answers(pairs)
+                table.update(found)
+                self.ip_conflicts.update(conflicts)
         except Exception:  # noqa: BLE001 - permission, driver or capture failure
             logger.warning("ARP sweep failed; using the OS ARP table.", exc_info=True)
             return read_arp_cache()

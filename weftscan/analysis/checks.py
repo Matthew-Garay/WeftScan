@@ -85,7 +85,8 @@ def banner_findings(device: Device) -> list[SecurityFinding]:
 
 def arp_findings(devices: Iterable[Device], gateway: str,
                  previous_gateway_mac: str) -> dict[str, list[SecurityFinding]]:
-    """Signs of ARP spoofing: the router's MAC changed, or one MAC answers for several IPs."""
+    """Signs of ARP trouble: the router's MAC changed, one MAC answers for several
+    IPs (spoofing), or several MACs answer for one IP (a conflict)."""
     found: dict[str, list[SecurityFinding]] = defaultdict(list)
     by_mac: dict[str, list[str]] = defaultdict(list)
     for device in devices:
@@ -93,6 +94,10 @@ def arp_findings(devices: Iterable[Device], gateway: str,
         if not mac:
             continue
         by_mac[mac].append(device.ip_address)
+        if device.details.get("IP conflict"):
+            found[device.ip_address].append(_finding(device.ip_address, "high", "chk.ip_conflict",
+                                                     ip=device.ip_address,
+                                                     macs=device.details["IP conflict"]))
         if (gateway and device.ip_address == gateway and previous_gateway_mac
                 and mac != previous_gateway_mac.upper()):
             found[gateway].append(_finding(gateway, "high", "chk.gateway_mac",
