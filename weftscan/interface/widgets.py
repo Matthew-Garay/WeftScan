@@ -26,6 +26,7 @@ from typing import Callable, NamedTuple
 from .. import i18n
 from ..i18n import tr
 from ..core.devicetype import category_name
+from ..actions.history import device_identity
 from ..core.models import KNOWN_SERVICES, Device
 from . import theme
 
@@ -528,6 +529,7 @@ class DeviceTree(ttk.Frame):
         self._tree.tag_configure("even", background=pal.paper)
         self._tree.tag_configure("child", foreground=pal.ink_2)
         self._tree.tag_configure("share", foreground=pal.accent)
+        self._tree.tag_configure("offline", foreground=pal.ink_3)
 
         self._empty = ttk.Label(self._tree, text="", style="PaperMuted.TLabel",
                                 justify="center")
@@ -550,6 +552,13 @@ class DeviceTree(ttk.Frame):
         self._devices.clear()
         self._new.clear()
         self._update_empty()
+
+    def remove_device(self, ip: str) -> None:
+        """Drop one device and its row (used for devices from the history)."""
+        self._devices.pop(ip, None)
+        if self._tree.exists(self._iid(ip)):
+            self._tree.delete(self._iid(ip))
+            self._restripe()
 
     def row_count(self) -> int:
         return len(self._tree.get_children())
@@ -665,7 +674,10 @@ class DeviceTree(ttk.Frame):
     def _tag(self, iid: str, index: int | None = None) -> None:
         if index is None:
             index = self._tree.index(iid)
-        self._tree.item(iid, tags=("odd" if index % 2 else "even",))
+        device = self._devices.get(iid[len("dev:"):]) if iid.startswith("dev:") else None
+        stripe = "odd" if index % 2 else "even"
+        self._tree.item(iid, tags=(stripe, "offline") if device is not None
+                        and not device.is_alive else (stripe,))
 
     def _restripe(self) -> None:
         for index, iid in enumerate(self._tree.get_children()):
@@ -859,6 +871,9 @@ class DetailsPanel(ttk.Frame):
         self._grid.bind("<Double-1>", self._copy_value)
         self._grid.bind("<Control-c>", self._copy_value)
 
+    #: device identity -> SeenRecord, set by the window after each scan.
+    inventory: dict = {}
+
     def set_device(self, device: Device | None, label: dict | None = None) -> None:
         """Show a device; ``label`` carries the user's custom name and note."""
         self._device = device
@@ -923,6 +938,17 @@ class DetailsPanel(ttk.Frame):
                 self._row(general, prop, value)
         if self._label_info.get("note"):
             self._row(general, "Note", self._label_info["note"])
+        if not dev.is_alive:
+            self._row(general, "Status", "Not seen in this scan", "muted")
+
+        record = self.inventory.get(device_identity(dev))
+        if record is not None:
+            seen = self._group("History")
+            for prop, value in (("First seen", f"{record.first_seen:%Y-%m-%d %H:%M}"),
+                                ("Last seen", f"{record.last_seen:%Y-%m-%d %H:%M}"),
+                                ("Times seen", str(record.times_seen)),
+                                ("IP addresses used", ", ".join(record.ips))):
+                self._row(seen, prop, value)
 
         announced = {k: v for k, v in dev.details.items() if k != "Role"}
         if announced:

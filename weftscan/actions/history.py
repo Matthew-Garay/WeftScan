@@ -52,10 +52,9 @@ def save_scan(devices: Iterable[Device], session: dict, folder: Path | None = No
     return path
 
 
-def load_history(folder: Path | None = None, limit: int = 30) -> list[ScanSummary]:
-    """Summaries of the newest ``limit`` scans, oldest first; unreadable files skipped."""
+def scans(folder: Path | None = None, limit: int = KEEP):
+    """``(when, path, devices, session)`` of the newest ``limit`` scans, oldest first."""
     folder = folder or HISTORY_DIR
-    summaries: list[ScanSummary] = []
     for path in sorted(folder.glob("scan-*.json"))[-limit:]:
         try:
             when = datetime.strptime(path.stem[len("scan-"):], _STAMP)
@@ -63,7 +62,47 @@ def load_history(folder: Path | None = None, limit: int = 30) -> list[ScanSummar
         except ValueError:
             logger.warning("Skipping unreadable history file %s", path)
             continue
+        yield when, path, devices, session
+
+
+def load_history(folder: Path | None = None, limit: int = 30) -> list[ScanSummary]:
+    """Summaries of the newest ``limit`` scans, oldest first; unreadable files skipped."""
+    summaries: list[ScanSummary] = []
+    for when, _path, devices, session in scans(folder, limit):
         stats = network_stats(devices)
         summaries.append(ScanSummary(when, str(session.get("range", "")), stats.total,
                                      stats.with_open_ports, stats.at_risk))
     return summaries
+
+
+def device_identity(device: Device) -> str:
+    """The same device across scans: its MAC (upper case), else its IP."""
+    return (device.mac_address or "").upper() or device.ip_address
+
+
+@dataclass
+class SeenRecord:
+    """One device's track record over the saved scans."""
+
+    first_seen: datetime
+    last_seen: datetime
+    times_seen: int
+    ips: list[str]
+    device: Device            # as seen in the latest scan that found it
+
+
+def inventory(folder: Path | None = None, limit: int = KEEP) -> dict[str, SeenRecord]:
+    """Every device the history has seen, keyed by :func:`device_identity`."""
+    records: dict[str, SeenRecord] = {}
+    for when, _path, devices, _session in scans(folder, limit):
+        for device in devices:
+            key = device_identity(device)
+            record = records.get(key)
+            if record is None:
+                records[key] = SeenRecord(when, when, 1, [device.ip_address], device)
+                continue
+            record.last_seen, record.device = when, device
+            record.times_seen += 1
+            if device.ip_address not in record.ips:
+                record.ips.append(device.ip_address)
+    return records

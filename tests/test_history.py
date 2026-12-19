@@ -58,6 +58,22 @@ class History(unittest.TestCase):
         (self.folder / "scan-20261217-100000.json").write_text("{broken", encoding="utf-8")
         self.assertEqual([s.total for s in history.load_history(folder=self.folder)], [2])
 
+    def test_inventory_follows_each_device_across_scans(self):
+        nas = Device(ip_address="10.0.0.9", mac_address="aa:bb:cc:00:00:09")
+        moved = Device(ip_address="10.0.0.20", mac_address="AA:BB:CC:00:00:09")
+        phone = Device(ip_address="10.0.0.30")                      # no MAC: keyed by IP
+        history.save_scan([nas, phone], {}, folder=self.folder, when=datetime(2026, 12, 1, 9))
+        history.save_scan([nas], {}, folder=self.folder, when=datetime(2026, 12, 2, 9))
+        history.save_scan([moved], {}, folder=self.folder, when=datetime(2026, 12, 3, 9))
+        records = history.inventory(folder=self.folder)
+        record = records["AA:BB:CC:00:00:09"]
+        self.assertEqual((record.first_seen, record.last_seen, record.times_seen),
+                         (datetime(2026, 12, 1, 9), datetime(2026, 12, 3, 9), 3))
+        self.assertEqual(record.ips, ["10.0.0.9", "10.0.0.20"])
+        self.assertEqual(record.device.ip_address, "10.0.0.20")      # the latest sighting
+        self.assertEqual(records["10.0.0.30"].times_seen, 1)
+        self.assertEqual(history.device_identity(phone), "10.0.0.30")
+
     def test_no_folder_means_no_history(self):
         self.assertEqual(history.load_history(folder=self.folder / "missing"), [])
 
@@ -108,6 +124,34 @@ class WindowSavesCompleteScans(unittest.TestCase):
         self._scan("Finished")
         [summary] = history.load_history(folder=folder)
         self.assertEqual((summary.range, summary.total), ("10.0.0.0/24", 1))
+
+    def test_inventory_in_the_panel_and_unseen_devices_on_demand(self):
+        nas = Device(ip_address="10.0.0.9", mac_address="AA:00:00:00:00:09")
+        phone = Device(ip_address="10.0.0.30", mac_address="AA:00:00:00:00:30")
+        self._scan_devices("Finished", nas, phone)
+        self._scan_devices("Finished", nas)               # the phone went away
+        self.app._on_device_selected("10.0.0.9")
+        self.assertEqual(self.app._detail.value_of("Times seen"), "2")
+        self.assertEqual(self.app._tree.row_count(), 1)
+        self.app._show_unseen_var.set(True)
+        self.app._apply_unseen()
+        self.assertEqual(self.app._tree.row_count(), 2)
+        self.app._on_device_selected("10.0.0.30")
+        self.assertEqual(self.app._detail.value_of("Status"), "Not seen in this scan")
+        self.app._show_unseen_var.set(False)
+        self.app._apply_unseen()
+        self.assertEqual(self.app._tree.row_count(), 1)
+
+    def _scan_devices(self, outcome, *devices):
+        self.app._scanning = True
+        self.app._last_range = "10.0.0.0/24"
+        self.app._devices.clear()
+        self.app._tree.clear()
+        for device in devices:
+            self.app._events.put(ScannerEvent("Device", device=device))
+        self.app._events.put(ScannerEvent(outcome, ""))
+        self.app._events.put(ScannerEvent(ui.WORKER_DONE))
+        self.app._poll_queue()
 
 
 if __name__ == "__main__":

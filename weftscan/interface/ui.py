@@ -29,6 +29,7 @@ The phase names below are the ones :class:`NetworkScanner` emits;
 from __future__ import annotations
 
 import ctypes
+import dataclasses
 import ipaddress
 import logging
 import os
@@ -47,7 +48,7 @@ from ..i18n import tr
 from .. import i18n
 from ..actions.exporter import export as export_devices
 from ..actions.exporter import load_json
-from ..actions.history import load_history, save_scan
+from ..actions.history import device_identity, inventory, load_history, save_scan
 from ..actions.menu import (
     best_web_port,
     open_ftp,
@@ -192,6 +193,9 @@ class ScannerApp(tk.Tk):
         self._shares_requested: set[str] = set()
         #: IPs with a shut down / restart / cancel still waiting for shutdown.exe.
         self._power_busy: set[str] = set()
+        #: Devices from the history that did not answer this scan, shown on demand.
+        self._ghosts: dict[str, Device] = {}
+        self._inventory: dict = {}
         #: Range detected from this computer's own network, and whether the
         #: range box still shows it (typing a range turns auto mode off).
         self._detected_range = ""
@@ -304,6 +308,9 @@ class ScannerApp(tk.Tk):
         m_view.add_checkbutton(label=tr("Details panel"), accelerator="F9",
                                variable=self._props_var, command=self._apply_props_visibility)
         self._options_var = tk.BooleanVar(self, value=False)
+        self._show_unseen_var = tk.BooleanVar(self, value=bool(self._ghosts))
+        m_view.add_checkbutton(label=tr("Show devices not seen in this scan"),
+                               variable=self._show_unseen_var, command=self._apply_unseen)
         m_view.add_checkbutton(label=tr("Scan options"), accelerator="F8",
                                variable=self._options_var,
                                command=lambda: self._toggle_options(self._options_var.get()))
@@ -1173,6 +1180,31 @@ class ScannerApp(tk.Tk):
             history = []
         self._overview.show(self._sorted_devices(), history, new=len(self._new_devices),
                             gone=len(self._gone), scanned=self._last_range)
+        try:
+            # shortcut: re-reads up to 200 history files after each scan (well under a
+            # second); cache per file if the history ever grows much larger.
+            self._inventory = inventory(folder=self._history_dir())
+        except OSError:
+            self._inventory = {}
+        self._detail.inventory = self._inventory
+        self._apply_unseen()
+
+    def _apply_unseen(self) -> None:
+        """Show or hide the devices the history knows but this scan did not find."""
+        for ip in list(self._ghosts):
+            self._tree.remove_device(ip)
+        self._ghosts.clear()
+        if self._show_unseen_var.get():
+            live = {device_identity(d) for d in self._devices.values()}
+            for key, record in self._inventory.items():
+                ip = record.device.ip_address
+                if key in live or ip in self._devices or ip in self._ghosts:
+                    continue
+                self._ghosts[ip] = dataclasses.replace(record.device, is_alive=False)
+                self._tree.upsert_device(self._ghosts[ip])
+        current = self._detail.device
+        if current is not None:
+            self._detail.set_device(current, self._label_for(current))
 
     def _history_dir(self) -> Path:
         """Next to the settings file, so tests that redirect one redirect both."""
@@ -1436,7 +1468,7 @@ class ScannerApp(tk.Tk):
         return set(self.settings.favorites)
 
     def _on_device_selected(self, ip: str) -> None:
-        device = self._devices.get(ip)
+        device = self._devices.get(ip) or self._ghosts.get(ip)
         self._detail.set_device(device, self._label_for(device))
         self._map.select(ip)
 
