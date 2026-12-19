@@ -281,6 +281,14 @@ def nav_wifi(p: Pen):
     p.dot(32, 46, r=3.2)
 
 
+def nav_map(p: Pen):
+    """A hub and four spokes: the network map page."""
+    for x, y in ((15, 17), (49, 17), (15, 47), (49, 47)):
+        p.line((32, 32), (x, y))
+        p.dot(x, y, r=7)
+    p.dot(32, 32, r=9)
+
+
 def nav_monitor(p: Pen):
     p.line((5, 34), (18, 34), (24, 18), (34, 50), (41, 28), (46, 34), (59, 34))
 
@@ -323,7 +331,7 @@ def service(p: Pen):
 INTERFACE = {
     "folder": folder, "service": service,
     "nav_devices": nav_devices, "nav_favorites": nav_favorites, "nav_tools": nav_tools,
-    "nav_monitor": nav_monitor, "nav_overview": nav_overview, "nav_wifi": nav_wifi, "scan": tool_scan, "stop": tool_stop,
+    "nav_monitor": nav_monitor, "nav_overview": nav_overview, "nav_wifi": nav_wifi, "nav_map": nav_map, "scan": tool_scan, "stop": tool_stop,
     "options": tool_options, "export": tool_export, "report": tool_report,
 }
 

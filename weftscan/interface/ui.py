@@ -67,6 +67,7 @@ from . import theme
 from .constants import (
     APP_AUTHOR,
     TAB_FAVORITES,
+    TAB_MAP,
     TAB_MONITOR,
     TAB_OVERVIEW,
     TAB_SCANNER,
@@ -78,6 +79,7 @@ from .menus import MenusMixin
 from .reports import ReportsMixin
 from .theme import flash_taskbar
 from .monitor_tab import MonitorTab
+from .network_map import NetworkMap
 from .overview_tab import OverviewTab
 from .wifi_tab import WifiTab
 from . import settings as settings_module
@@ -298,6 +300,7 @@ class ScannerApp(MenusMixin, DeviceActionsMixin, ReportsMixin, tk.Tk):
 
         devices_view = self._tabview.add_tab(TAB_SCANNER, "nav_devices")
         overview_view = self._tabview.add_tab(TAB_OVERVIEW, "nav_overview")
+        map_view = self._tabview.add_tab(TAB_MAP, "nav_map")
         favs_view = self._tabview.add_tab(TAB_FAVORITES, "nav_favorites")
         tools_view = self._tabview.add_tab(TAB_TOOLS, "nav_tools")
         monitor_view = self._tabview.add_tab(TAB_MONITOR, "nav_monitor")
@@ -310,6 +313,13 @@ class ScannerApp(MenusMixin, DeviceActionsMixin, ReportsMixin, tk.Tk):
         pad = theme.px(16)
         self._overview = OverviewTab(overview_view, self.icons)
         self._overview.pack(fill="both", expand=True, padx=pad, pady=(pad, theme.px(10)))
+        ttk.Label(map_view, text=tr("Network map"), style="Title.TLabel").pack(
+            anchor="w", padx=pad, pady=(pad, 0))
+        ttk.Label(map_view, style="Secondary.TLabel", text=tr(
+            "The router in the middle, devices grouped by type. Click one to open it.")).pack(
+            anchor="w", padx=pad, pady=(theme.px(2), 0))
+        self._network_map = NetworkMap(map_view, self.icons, on_select=self._open_from_map)
+        self._network_map.pack(fill="both", expand=True, padx=pad, pady=(theme.px(6), theme.px(10)))
         self._wifi = WifiTab(wifi_view, self.icons)
         self._wifi.pack(fill="both", expand=True, padx=pad, pady=(pad, theme.px(10)))
         self._tools = ToolsTab(tools_view, on_status=self._set_status, state=self._tools_state)
@@ -964,6 +974,12 @@ class ScannerApp(MenusMixin, DeviceActionsMixin, ReportsMixin, tk.Tk):
             self._inventory = {}
         self._detail.inventory = self._inventory
         self._apply_unseen()
+        self._network_map.show(self._sorted_devices(), self._aliases())
+
+    def _open_from_map(self, ip: str) -> None:
+        """A device clicked on the map: show it in the Devices table."""
+        self._tabview.set(TAB_SCANNER)
+        self._select_from_map(ip)
 
     def _apply_unseen(self) -> None:
         """Show or hide the devices the history knows but this scan did not find."""
