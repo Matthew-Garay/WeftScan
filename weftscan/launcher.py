@@ -22,8 +22,10 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
-from weftscan.main import main
-
-
 if __name__ == "__main__":
+    # Arguments mean a command-line scan (the scheduled task runs the exe this way).
+    if len(sys.argv) > 1:
+        from weftscan.cli import main
+    else:
+        from weftscan.main import main
     sys.exit(main())

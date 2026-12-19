@@ -1,6 +1,7 @@
 """User preferences and small persistent state, stored as JSON.
 
-Everything lives in ``~/.weftscan/``: a corrupt or missing file simply
+Everything lives in ``~/.weftscan/`` (or the portable ``WeftScan-data``
+folder next to the exe, see :mod:`core.paths`): a corrupt or missing file simply
 means defaults, never a crash at start-up.
 """
 
@@ -11,9 +12,11 @@ import logging
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
+from ..core.paths import data_dir
+
 logger = logging.getLogger(__name__)
 
-DATA_DIR = Path.home() / ".weftscan"
+DATA_DIR = data_dir()
 SETTINGS_FILE = DATA_DIR / "settings.json"
 _DEFAULT_SETTINGS_FILE = SETTINGS_FILE
 #: Where earlier versions (IP Scanner, IP Inspector) kept the same file,
@@ -27,7 +30,8 @@ LEGACY_SETTINGS_FILES = (
 
 def _source_files() -> tuple[Path, ...]:
     """Files to read settings from, in order; the first valid one wins."""
-    if SETTINGS_FILE == _DEFAULT_SETTINGS_FILE and not SETTINGS_FILE.exists():
+    if (SETTINGS_FILE == _DEFAULT_SETTINGS_FILE and not SETTINGS_FILE.exists()
+            and DATA_DIR == Path.home() / ".weftscan"):  # a portable copy starts clean
         return LEGACY_SETTINGS_FILES
     return (SETTINGS_FILE,)
 
@@ -70,6 +74,11 @@ class Settings:
     window_geometry: str = ""
     window_zoomed: bool = False
     show_properties: bool = True
+    #: Scheduled scan (Windows Task Scheduler): "off", "daily" or "weekly".
+    schedule: str = "off"
+    schedule_time: str = "08:00"
+    schedule_range: str = ""
+    schedule_folder: str = ""
 
     def remember_range(self, target: str, limit: int = 12) -> None:
         target = target.strip()

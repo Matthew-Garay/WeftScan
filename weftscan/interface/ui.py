@@ -443,6 +443,8 @@ class ScannerApp(MenusMixin, DeviceActionsMixin, ReportsMixin, tk.Tk):
         self._only_open_chk = CheckBox(actions, text=tr("Only hosts with open ports"),
                                        command=self._apply_filter)
         self._only_open_chk.pack(side="left", padx=(0, theme.px(14)))
+        ttk.Button(actions, text=tr("Router page"), command=self._open_router_page
+                   ).pack(side="left", padx=(0, theme.px(6)))
         self._export_btn = ttk.Button(actions, text=tr("Export"), image=self.icons.export,
                                       compound="left", command=self._export)
         self._export_btn.pack(side="left")

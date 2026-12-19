@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import sys
 import tkinter as tk
+import webbrowser
 from tkinter import messagebox
 from ..i18n import tr
 from .. import i18n
@@ -14,6 +15,7 @@ from ..actions.menu import best_web_port, open_ftp, open_web
 from ..core.models import APP_NAME, APP_VERSION
 from ..core.utils import default_gateway
 from .compare_dialog import CompareDialog
+from .schedule_dialog import ScheduleDialog
 from .widgets import device_row, open_ports
 from .constants import APP_AUTHOR, SMB_PORTS, TAB_MONITOR, TAB_TOOLS, WINDOWS_PORTS
 
@@ -77,6 +79,10 @@ class MenusMixin:
         bar.add_cascade(label=tr("Actions"), menu=self._actions_menu)
 
         m_tools = tk.Menu(bar, tearoff=0)
+        m_tools.add_command(label=tr("Diagnose my connection"),
+                            command=lambda: self._open_tool("Diagnose my connection", {}, run=True))
+        m_tools.add_command(label=tr("Open router page"), command=self._open_router_page)
+        m_tools.add_separator()
         for label, tool, values in (
             ("Ping default gateway", "Ping", lambda: {"host": default_gateway()}),
             ("Traceroute to the Internet", "Traceroute", lambda: {"host": "8.8.8.8"}),
@@ -97,6 +103,8 @@ class MenusMixin:
         m_cfg.add_command(label=tr("Detect my network range"), command=self._use_local_network)
         m_cfg.add_command(label=tr("Clear address history"), command=self._clear_history)
         m_cfg.add_command(label=tr("Forget known devices"), command=self._forget_known)
+        m_cfg.add_command(label=tr("Scheduled scans…"), command=self._schedule_scans)
+        m_cfg.add_separator()
         m_lang = tk.Menu(m_cfg, tearoff=0)
         self._language_var = tk.StringVar(self, value=self.settings.language)
         for code, name in i18n.LANGUAGES.items():
@@ -262,6 +270,26 @@ class MenusMixin:
         m_copy.add_command(label=tr("Name"), command=lambda: self._copy(
             device_row(dev, self._label_for(dev).get("name", ""))[0]))
         menu.add_cascade(label=tr("Copy"), menu=m_copy)
+
+    def _schedule_scans(self) -> None:
+        def saved(text: str) -> None:
+            self.settings.save()
+            self._set_status(text)
+
+        ScheduleDialog(self, self.settings, self._range_entry.get().strip(), saved)
+
+    def _open_router_page(self) -> None:
+        """The router's settings page: the address it announces, else its web port."""
+        gateway = default_gateway()
+        if not gateway:
+            messagebox.showinfo(APP_NAME, tr("No router found on this network."), parent=self)
+            return
+        dev = self._devices.get(gateway)
+        admin = dev.details.get("Admin page", "") if dev else ""
+        if admin.startswith(("http://", "https://")):
+            webbrowser.open(admin)
+        else:
+            open_web(gateway, (best_web_port(dev) if dev else None) or 80)
 
     def _show_about(self) -> None:
         messagebox.showinfo(

@@ -12,7 +12,8 @@ Exit codes: 0 success, 1 scan error or nothing to scan, 2 bad arguments,
 130 interrupted. ``--fail-on-risk N`` exits 3 when any device scores N or
 more, which lets a scheduled task alert on exposure.
 
-Uses only the headless layers (core, analysis, actions, nettools): no tkinter.
+Uses only the headless layers (core, analysis, actions, nettools); only
+``--report-dir`` borrows the window's colour palette for the HTML report.
 """
 
 from __future__ import annotations
@@ -21,10 +22,14 @@ import argparse
 import sys
 import threading
 import time
+from datetime import datetime
+from pathlib import Path
 from typing import Sequence, TextIO
 
 from . import i18n
 from .actions.exporter import export
+from .actions.history import save_scan
+from .analysis.report import build_html
 from .analysis.checks import run_checks
 from .analysis.exposure import exposure_findings, exposure_score
 from .core.devicetype import category_name
@@ -70,6 +75,12 @@ def build_parser() -> argparse.ArgumentParser:
                         help="write results to FILE (.csv or .json); repeatable")
     parser.add_argument("--fail-on-risk", type=int, metavar="SCORE",
                         help="exit with code 3 if any device has a risk score >= SCORE")
+    parser.add_argument("--save-history", action="store_true",
+                        help="keep this scan in the history the window's Overview shows")
+    parser.add_argument("--report-dir", metavar="FOLDER",
+                        help="write an HTML report named weftscan-DATE.html into FOLDER")
+    parser.add_argument("--lang", default="en", choices=list(i18n.LANGUAGES),
+                        help="language of the HTML report (default: en)")
     parser.add_argument("-q", "--quiet", action="store_true", help="no progress output")
     parser.add_argument("--list-profiles", action="store_true",
                         help="show the available profiles and exit")
@@ -128,7 +139,7 @@ def run(argv: Sequence[str] | None = None, out: TextIO | None = None,
     err = err or sys.stderr
     parser = build_parser()
     args = parser.parse_args(argv)
-    i18n.set_language("en")
+    i18n.set_language(args.lang)
 
     if args.list_profiles:
         for profile in PROFILES:
@@ -206,6 +217,14 @@ def run(argv: Sequence[str] | None = None, out: TextIO | None = None,
     for path in args.output:
         written = export(devices, path, extra={"range": target, "profile": request.profile})
         print(f"Saved {written}", file=out)
+
+    if args.save_history:
+        print(f"Saved {save_scan(devices, {'range': target, 'profile': request.profile})}",
+              file=out)
+    if args.report_dir:
+        name = f"weftscan-{datetime.now():%Y%m%d-%H%M}.html"
+        print(f"Saved {build_html(devices, Path(args.report_dir) / name, target_range=target)}",
+              file=out)
 
     if args.fail_on_risk is not None:
         risky = [d for d in devices if d.risk_score >= args.fail_on_risk]

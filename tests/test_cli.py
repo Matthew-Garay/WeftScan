@@ -95,6 +95,17 @@ class Cli(unittest.TestCase):
         self.assertEqual(scanner.request.ports, (22, 8000, 8001, 8002))
         self.assertEqual(scanner.request.profile, "custom")
 
+    def test_scheduled_run_keeps_history_and_writes_a_report(self):
+        with tempfile.TemporaryDirectory() as folder, \
+                mock.patch("weftscan.actions.history.HISTORY_DIR", Path(folder, "history")):
+            code, out, _err, _scanner = self._run(
+                "10.0.0.0/24", "-q", "--save-history", "--report-dir", folder, "--lang", "es")
+            self.assertEqual(code, cli.EXIT_OK)
+            self.assertEqual(len(list(Path(folder, "history").glob("scan-*.json"))), 1)
+            [report] = Path(folder).glob("weftscan-*.html")
+            self.assertIn('lang="es"', report.read_text(encoding="utf-8"))
+        cli.i18n.set_language("en")
+
     def test_only_open_hides_silent_hosts(self):
         _code, out, _err, _scanner = self._run("10.0.0.0/24", "-q", "--only-open")
         self.assertNotIn("10.0.0.20", out)

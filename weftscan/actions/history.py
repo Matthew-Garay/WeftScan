@@ -16,11 +16,12 @@ from typing import Iterable
 
 from ..analysis.stats import network_stats
 from ..core.models import Device
+from ..core.paths import data_dir
 from .exporter import export_json, load_json
 
 logger = logging.getLogger(__name__)
 
-HISTORY_DIR = Path.home() / ".weftscan" / "history"
+HISTORY_DIR = data_dir() / "history"
 #: Files kept; at one scan an hour that is over a week of trend.
 KEEP = 200
 _STAMP = "%Y%m%d-%H%M%S"

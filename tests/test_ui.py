@@ -444,3 +444,49 @@ class Weave(WindowTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ScheduleAndRouter(WindowTestCase):
+
+    def test_schedule_dialog_creates_the_task_and_remembers_the_choice(self):
+        from unittest import mock
+        from weftscan.interface import schedule_dialog
+        with mock.patch.object(schedule_dialog.schedule, "apply",
+                               return_value=(True, "")) as apply:
+            dialog = schedule_dialog.ScheduleDialog(self.app, self.app.settings, "10.0.0.0/24",
+                                                    self.app._set_status)
+            dialog.frequency.set(dialog._labels["daily"])
+            dialog.time.delete(0, "end")
+            dialog.time.insert(0, "07:30")
+            dialog.save()
+        apply.assert_called_once_with("daily", "07:30", "10.0.0.0/24", "", "en")
+        self.assertEqual((self.app.settings.schedule, self.app.settings.schedule_time),
+                         ("daily", "07:30"))
+
+    def test_refused_schedule_keeps_the_dialog_open(self):
+        from unittest import mock
+        from weftscan.interface import schedule_dialog
+        with mock.patch.object(schedule_dialog.schedule, "apply", return_value=(False, "bad")), \
+                mock.patch.object(schedule_dialog.messagebox, "showerror") as error:
+            dialog = schedule_dialog.ScheduleDialog(self.app, self.app.settings, "", lambda _t: None)
+            dialog.frequency.set(dialog._labels["weekly"])
+            dialog.save()
+        error.assert_called_once()
+        self.assertTrue(dialog.winfo_exists())
+        self.assertEqual(self.app.settings.schedule, "off")
+
+    def test_router_page_prefers_the_announced_admin_address(self):
+        from unittest import mock
+        from weftscan.interface import menus
+        router = _device("10.0.0.1", ports=(80,))
+        router.details["Admin page"] = "http://10.0.0.1:8080/admin"
+        self._finish(router)
+        with mock.patch.object(menus, "default_gateway", return_value="10.0.0.1"), \
+                mock.patch.object(menus.webbrowser, "open") as browser:
+            self.app._open_router_page()
+        browser.assert_called_once_with("http://10.0.0.1:8080/admin")
+        with mock.patch.object(menus, "default_gateway", return_value="10.0.0.1"), \
+                mock.patch.object(menus, "open_web") as web:
+            router.details.clear()
+            self.app._open_router_page()
+        web.assert_called_once_with("10.0.0.1", 80)

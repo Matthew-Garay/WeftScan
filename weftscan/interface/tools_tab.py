@@ -19,7 +19,7 @@ from typing import Callable
 
 from ..i18n import tr
 from ..core.models import ToolResult
-from ..nettools import speedtest, tools
+from ..nettools import diagnose, speedtest, tools
 from ..nettools.profiles import parse_ports
 from . import theme
 from .widgets import scrolled, text_box
@@ -60,6 +60,9 @@ def _int(values: dict[str, str], key: str, default: int) -> int:
 
 TOOLS: tuple[Tool, ...] = (
     # -- Connectivity ---------------------------------------------------- #
+    Tool("Diagnose my connection", "Connectivity",
+         "Why is there no Internet? Checks each link on the way and says how to fix what fails.",
+         (), lambda v: diagnose.diagnosis(), needs_input=False),
     Tool("Ping", "Connectivity", "ICMP echo: latency, packet loss and TTL.",
          (Field("host", "Host", "192.168.1.1 or example.com"),
           Field("count", "Count", "", "4", ("1", "4", "10", "20"))),
@@ -288,7 +291,7 @@ class ToolsTab(ttk.Frame):
         self._state_label.configure(text=tr("Running {0}…").format(tr(tool.name)))
         self._on_status(tr("Running {0}…").format(tr(tool.name)))
         summary = "  ".join(v for v in values.values() if v)
-        self._write(f"[{datetime.now():%H:%M:%S}] {tool.name}"
+        self._write(f"[{datetime.now():%H:%M:%S}] {tr(tool.name)}"
                     f"{'  ' + summary if summary else ''}\n")
         threading.Thread(target=self._worker, args=(tool, values),
                          name="tool-worker", daemon=True).start()
@@ -331,7 +334,7 @@ class ToolsTab(ttk.Frame):
             self._write(body.rstrip() + "\n")
         if not result.ok or result.error:
             self._write(f"Error: {result.error or 'the tool reported a failure'}\n")
-        self._write(f"Completed in {elapsed:.1f} s\n\n")
+        self._write(tr("Completed in {0:.1f} s").format(elapsed) + "\n\n")
         self._state_label.configure(text=tr("{0}: completed in {1:.1f} s").format(tr(tool.name), elapsed))
         self._on_status(tr("{0} completed in {1:.1f} s").format(tr(tool.name), elapsed))
 
