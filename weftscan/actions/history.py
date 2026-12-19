@@ -106,3 +106,37 @@ def inventory(folder: Path | None = None, limit: int = KEEP) -> dict[str, SeenRe
             if device.ip_address not in record.ips:
                 record.ips.append(device.ip_address)
     return records
+
+
+@dataclass
+class ScanDiff:
+    """What changed between two scans, matched by :func:`device_identity`."""
+
+    new: list[Device]
+    gone: list[Device]
+    opened: dict[str, list[int]]          # IP (newer scan) -> ports now open
+    closed: dict[str, list[int]]          # IP (newer scan) -> ports no longer open
+    risk: dict[str, tuple[int, int]]      # IP (newer scan) -> (before, after)
+
+    @property
+    def is_empty(self) -> bool:
+        return not (self.new or self.gone or self.opened or self.closed or self.risk)
+
+
+def compare_scans(older: list[Device], newer: list[Device]) -> ScanDiff:
+    """Devices that appeared or left, ports opened or closed, risk that moved."""
+    before = {device_identity(d): d for d in older}
+    after = {device_identity(d): d for d in newer}
+    diff = ScanDiff([after[k] for k in after if k not in before],
+                    [before[k] for k in before if k not in after], {}, {}, {})
+    for key in after.keys() & before.keys():
+        now, then = after[key], before[key]
+        ports_now = {p.number for p in now.open_ports if p.is_open}
+        ports_then = {p.number for p in then.open_ports if p.is_open}
+        if ports_now - ports_then:
+            diff.opened[now.ip_address] = sorted(ports_now - ports_then)
+        if ports_then - ports_now:
+            diff.closed[now.ip_address] = sorted(ports_then - ports_now)
+        if now.risk_score != then.risk_score:
+            diff.risk[now.ip_address] = (then.risk_score, now.risk_score)
+    return diff

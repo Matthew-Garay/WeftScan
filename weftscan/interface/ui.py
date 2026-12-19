@@ -71,6 +71,7 @@ from ..core.utils import (
 from ..nettools import tools as nettools
 from ..nettools.profiles import CUSTOM, PROFILES, get_profile, parse_ports
 from . import theme
+from .compare_dialog import CompareDialog
 from .monitor_tab import MonitorTab
 from .overview_tab import OverviewTab
 from . import settings as settings_module
@@ -321,6 +322,8 @@ class ScannerApp(tk.Tk):
         m_view.add_separator()
         m_view.add_command(label=tr("Changes since last scan…"), accelerator="Ctrl+D",
                            command=self._show_changes)
+        m_view.add_command(label=tr("Compare scans…"),
+                           command=lambda: CompareDialog(self, self._history_dir()))
         bar.add_cascade(label=tr("View"), menu=m_view)
 
         self._actions_menu = tk.Menu(bar, tearoff=0, postcommand=self._fill_actions_menu)

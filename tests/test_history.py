@@ -74,6 +74,24 @@ class History(unittest.TestCase):
         self.assertEqual(records["10.0.0.30"].times_seen, 1)
         self.assertEqual(history.device_identity(phone), "10.0.0.30")
 
+    def test_compare_two_scans(self):
+        def dev(ip, mac, ports=(), risk=0):
+            return Device(ip_address=ip, mac_address=mac, risk_score=risk,
+                          open_ports=[Port(n, "open") for n in ports])
+        before = [dev("10.0.0.1", "AA:00:00:00:00:01", (80, 22), risk=7),
+                  dev("10.0.0.2", "AA:00:00:00:00:02"),
+                  dev("10.0.0.3", "AA:00:00:00:00:03")]
+        after = [dev("10.0.0.1", "aa:00:00:00:00:01", (80, 443, 3389), risk=22),
+                 dev("10.0.0.3", "AA:00:00:00:00:03"),
+                 dev("10.0.0.4", "AA:00:00:00:00:04")]
+        diff = history.compare_scans(before, after)
+        self.assertEqual([d.ip_address for d in diff.new], ["10.0.0.4"])
+        self.assertEqual([d.ip_address for d in diff.gone], ["10.0.0.2"])
+        self.assertEqual(diff.opened, {"10.0.0.1": [443, 3389]})
+        self.assertEqual(diff.closed, {"10.0.0.1": [22]})
+        self.assertEqual(diff.risk, {"10.0.0.1": (7, 22)})
+        self.assertTrue(history.compare_scans(after, after).is_empty)
+
     def test_no_folder_means_no_history(self):
         self.assertEqual(history.load_history(folder=self.folder / "missing"), [])
 
@@ -152,6 +170,22 @@ class WindowSavesCompleteScans(unittest.TestCase):
         self.app._events.put(ScannerEvent(outcome, ""))
         self.app._events.put(ScannerEvent(ui.WORKER_DONE))
         self.app._poll_queue()
+
+    def test_compare_dialog_lists_changes_between_two_saved_scans(self):
+        from weftscan.interface.compare_dialog import CompareDialog
+        folder = Path(self._tmp.name) / "history"
+        empty = CompareDialog(self.app, folder)
+        self.assertEqual(empty.rows, [])                      # explains, does not fail
+        empty.destroy()
+        nas = Device(ip_address="10.0.0.9", mac_address="AA:00:00:00:00:09")
+        cam = Device(ip_address="10.0.0.40", mac_address="AA:00:00:00:00:40",
+                     open_ports=[Port(554, "open")])
+        self._scan_devices("Finished", nas)
+        self._scan_devices("Finished", nas, cam)
+        dialog = CompareDialog(self.app, folder)
+        self.assertEqual([row[0] for row in dialog.rows], ["New"])
+        self.assertIn("10.0.0.40", dialog.rows[0][1])
+        dialog.destroy()
 
 
 if __name__ == "__main__":
