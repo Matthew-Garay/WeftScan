@@ -48,7 +48,14 @@ from ..i18n import tr
 from .. import i18n
 from ..actions.exporter import export as export_devices
 from ..actions.exporter import load_json
-from ..actions.history import device_identity, inventory, load_history, save_scan
+from ..actions.history import (
+    compare_scans,
+    device_identity,
+    inventory,
+    load_history,
+    save_scan,
+    scans,
+)
 from ..actions.menu import (
     best_web_port,
     open_ftp,
@@ -72,6 +79,7 @@ from ..nettools import tools as nettools
 from ..nettools.profiles import CUSTOM, PROFILES, get_profile, parse_ports
 from . import theme
 from .compare_dialog import CompareDialog
+from .theme import flash_taskbar
 from .monitor_tab import MonitorTab
 from .overview_tab import OverviewTab
 from . import settings as settings_module
@@ -216,6 +224,7 @@ class ScannerApp(tk.Tk):
         self._schedule(POLL_INTERVAL_MS, self._poll_queue)
         self._detect_network()
         self.protocol("WM_DELETE_WINDOW", self.destroy)
+        self.bind("<FocusIn>", lambda _e: self._clear_alert(), add="+")
         self.deiconify()
         theme.apply_title_bar(self)
         if self.settings.window_zoomed:
@@ -560,7 +569,7 @@ class ScannerApp(tk.Tk):
             devices=lambda: [(ip, self._label_for(d).get("name") or d.hostname, d.category)
                              for ip, d in sorted(self._devices.items(),
                                                  key=lambda item: ip_key(item[0]))],
-            state=self._monitor_state)
+            state=self._monitor_state, on_alert=self._alert)
         self._monitor.pack(fill="both", expand=True, padx=pad, pady=(pad, theme.px(10)))
 
         ttk.Frame(self, style="Rule.TFrame", height=1).grid(row=4, column=0, sticky="ew")
@@ -1171,9 +1180,15 @@ class ScannerApp(tk.Tk):
         if self._auto_run and complete and changes:
             status = tr("Changes detected: {0} new, {1} gone (Ctrl+D)").format(
                 len(self._new_devices), len(self._gone)) + " — " + status
-            self.title(f"{APP_NAME} — " + tr("changes detected"))
-            self.bell()
-            self.after(300, self.bell)
+        if complete:
+            reasons = []
+            if self._new_devices:
+                reasons.append(tr("{0} new devices").format(len(self._new_devices)))
+            rises = self._risk_rises(self._last_range)
+            if rises:
+                reasons.append(tr("risk went up on {0}").format(", ".join(rises)))
+            if reasons:
+                self._alert(", ".join(reasons))
         if complete and AUTO_RESCAN.get(self._auto_menu.get(), 0):
             self._schedule_auto()
             status += tr("; next scan at {0:%H:%M}").format(
@@ -1216,6 +1231,31 @@ class ScannerApp(tk.Tk):
         current = self._detail.device
         if current is not None:
             self._detail.set_device(current, self._label_for(current))
+
+    def _alert(self, message: str) -> None:
+        """Beep; when the window is not in front, also mark the title and flash it."""
+        self.bell()
+        if self.focus_displayof() is None:
+            self.title(f"(!) {APP_NAME} — {message}")
+            flash_taskbar(self)
+
+    def _clear_alert(self) -> None:
+        if self.title() != APP_NAME:
+            self.title(APP_NAME)
+
+    def _risk_rises(self, target_range: str) -> list[str]:
+        """IPs whose risk went up between the last two saved scans of this range."""
+        if not target_range:
+            return []
+        try:
+            same = [devices for _when, _path, devices, session in scans(self._history_dir())
+                    if session.get("range") == target_range][-2:]
+        except OSError:
+            return []
+        if len(same) < 2:
+            return []
+        diff = compare_scans(*same)
+        return [ip for ip, (before, after) in diff.risk.items() if after > before]
 
     def _history_dir(self) -> Path:
         """Next to the settings file, so tests that redirect one redirect both."""

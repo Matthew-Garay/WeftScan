@@ -139,12 +139,14 @@ class MonitorTab(ttk.Frame):
 
     def __init__(self, master, icons: theme.Icons,
                  on_status: Callable[[str], None] | None = None,
-                 devices: DeviceSource | None = None, state: dict | None = None):
+                 devices: DeviceSource | None = None, state: dict | None = None,
+                 on_alert: Callable[[str], None] | None = None):
         """``state`` comes from a previous tab's :meth:`handover`: same engine, same log."""
         super().__init__(master)
         self._icons = icons
         self._on_status = on_status or (lambda _text: None)
         self._devices = devices or (lambda: ())
+        self._on_alert = on_alert or (lambda _message: None)
         if state:
             self._events, self.monitor = state["events"], state["monitor"]
             self._categories: dict[str, str] = state["categories"]
@@ -371,7 +373,9 @@ class MonitorTab(ttk.Frame):
             while True:
                 event = self._events.get_nowait()
                 self._log_line(event.message, event.timestamp)
-                down = down or event.kind == "down"
+                if event.kind == "down":
+                    down = True
+                    self._on_alert(event.message)
         except queue.Empty:
             pass
         if down and self._sound.get():

@@ -377,3 +377,20 @@ def apply_title_bar(root: tk.Misc) -> None:
                                                    ctypes.sizeof(value))
     except (AttributeError, OSError, ValueError, tk.TclError):
         pass
+
+
+def flash_taskbar(root: tk.Misc) -> None:
+    """Flash the taskbar button until the window comes to the front (Windows)."""
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        class FLASHWINFO(ctypes.Structure):
+            _fields_ = [("cbSize", wintypes.UINT), ("hwnd", wintypes.HWND),
+                        ("dwFlags", wintypes.DWORD), ("uCount", wintypes.UINT),
+                        ("dwTimeout", wintypes.DWORD)]
+        info = FLASHWINFO(ctypes.sizeof(FLASHWINFO), int(root.wm_frame(), 16),
+                          0x3 | 0xC, 0, 0)      # FLASHW_ALL | FLASHW_TIMERNOFG
+        ctypes.windll.user32.FlashWindowEx(ctypes.byref(info))
+    except (AttributeError, OSError, ValueError, tk.TclError):
+        pass
