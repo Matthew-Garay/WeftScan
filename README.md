@@ -183,5 +183,5 @@ Bug reports and ideas are welcome in [Issues](https://github.com/Matthew-Garay/W
 
 ## Author
 
-Developed by: Matthew Ilveneff Garay Perez
-Email: 1911.garay.perez@gmail.com
+Developed by: Matthew Ilveneff Garay Perez  
+GitHub: [Matthew-Garay](https://github.com/Matthew-Garay)

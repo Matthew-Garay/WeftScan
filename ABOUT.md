@@ -28,5 +28,5 @@ A Windows desktop application that scans the local network, discovers connected 
 
 ## Credits
 
-Developed by: Matthew Ilveneff Garay Perez
-Email: 1911.garay.perez@gmail.com
+Developed by: Matthew Ilveneff Garay Perez  
+GitHub: [Matthew-Garay](https://github.com/Matthew-Garay)
