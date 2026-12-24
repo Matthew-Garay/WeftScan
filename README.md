@@ -1,26 +1,58 @@
-<img src="docs/logo.png" alt="WeftScan logo" width="96">
+<p align="center"><img src="docs/logo.png" alt="WeftScan logo" width="112"></p>
 
-# WeftScan
+<h1 align="center">WeftScan</h1>
 
-**See the whole weave of your network.**
+<p align="center"><b>See the whole weave of your network.</b><br>
+A free network scanner and security audit for Windows.</p>
 
-**[User guide](docs/user-guide.md)** · Logo files in every size and format: [branding/](branding/).
+<p align="center">
+  <a href="https://github.com/Matthew-Garay/WeftScan/releases/latest/download/WeftScan.exe"><b>⬇ Download WeftScan.exe</b></a> ·
+  <a href="docs/user-guide.md">User guide</a> ·
+  <a href="https://matthew-garay.github.io/WeftScan/">Website</a> ·
+  <a href="CHANGELOG.md">What's new</a>
+</p>
 
-WeftScan is a free, open-source network scanner and security audit for Windows, made for IT technicians and whoever looks after a small office network. It finds every device, tells you what each one is, checks its open ports and points out the loose threads: the services that put the network at risk.
+<p align="center">
+  <a href="https://github.com/Matthew-Garay/WeftScan/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Matthew-Garay/WeftScan"></a>
+  <a href="https://github.com/Matthew-Garay/WeftScan/actions/workflows/ci.yml"><img alt="Tests" src="https://github.com/Matthew-Garay/WeftScan/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/github/license/Matthew-Garay/WeftScan"></a>
+  <img alt="Windows 10 and 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6">
+</p>
 
-![Devices view showing a sample office network](docs/screenshots/devices.png)
+WeftScan finds every device on your network, tells you what each one is, checks its open ports and points out the loose threads: the services that put the network at risk. It is made for IT technicians and for whoever looks after a home or small-office network. One portable `.exe`, nothing to install.
 
-![Overview page with statistics of the same sample network](docs/screenshots/overview.png)
+![WeftScan tour: devices, overview, network map, Wi-Fi and connection diagnosis](docs/demo.gif)
 
-## A. Project Title and Executive Summary
+*The tour uses a fictional office network ([docs/sample-results.json](docs/sample-results.json)).*
 
-WeftScan is a Windows desktop application that scans the local network, discovers connected devices, works out what each one is (computer, phone, printer, camera, TV, router...), checks open TCP ports, identifies models and operating systems, and audits each device's security posture. It also bundles everyday network diagnostics (ping, traceroute, DNS, WHOIS, TLS, subnet maths…) and a continuous host monitor. The problem it solves is giving visibility over the devices on a local network without installing complex tools or running a server. Its technological scope is local execution on Windows with Python 3.10+, with no data sent to external servers.
+## What it does
 
-## B. System Architecture
+- **Finds every device** and names it: computer, phone, printer, camera, TV, router… often with the exact brand and model.
+- **Checks open ports** and explains each one in plain words.
+- **Audits security without touching anything:** weak or expired TLS, login pages without encryption, anonymous FTP, SMBv1, default SNMP, ports opened on the router through UPnP, outdated software, ARP spoofing and IP conflicts. No password guessing.
+- **Diagnoses "no Internet"** step by step, with a fix for each problem.
+- **Overview, history and network map:** statistics, trends, a map of the network and a comparison of any two scans.
+- **Wi-Fi analyzer, internet speed test and a live monitor** for the hosts you care about.
+- **Scheduled scans** with an HTML report, and **HTML / PDF security reports** on demand.
+- **English, Español, Português, Français and Deutsch;** light and dark theme.
 
-The program follows a layered architecture where each layer only imports from the layers below it. The interface layer (Tkinter/ttk, using native Windows controls) talks to the user and sends requests to the actions layer. The actions layer coordinates with the analysis layer to interpret security findings. The analysis layer relies on the network and scanning layer to obtain device data. The network and scanning layer uses the domain models defined in the core layer. Data flows from the interface to the scanning engine, and results travel back the same way to be shown on screen. Long-running work runs on a worker thread that delivers results through a queue.Queue, and the main thread consumes them so the window never freezes. See [ARCHITECTURE.md](ARCHITECTURE.md) for details.
+## Getting started
 
-## C. Key Technical Features
+1. Download **[WeftScan.exe](https://github.com/Matthew-Garay/WeftScan/releases/latest/download/WeftScan.exe)** and run it. The file is not code-signed yet, so Windows may show *Windows protected your PC*: choose **More info → Run anyway**.
+2. Press **Scan** (F5). WeftScan detects your network range by itself.
+3. For the full sweep (ARP, operating-system fingerprint) use *Settings › Restart as administrator*.
+
+The [user guide](docs/user-guide.md) walks through every page.
+
+## Privacy
+
+WeftScan runs on your computer and has no account, no telemetry and no server of its own. Scan results stay on your disk. It contacts the Internet only when you ask it to: the **Internet test** measures against `speed.cloudflare.com`, **Diagnose my connection** uses the same check Windows itself does (`www.msftconnecttest.com`) and a connection to `1.1.1.1`, and the WHOIS / DNS tools query the servers you name.
+
+## Responsible use
+
+WeftScan probes other machines. Only scan networks you own or are allowed to test. Its security checks are read-only, but they are still traffic the devices can log.
+
+## All features
 
 - **Network scan:** host discovery (ARP sweep, ICMP and TCP probes) plus TCP port scanning, including VPN subnets.
 - **Device identification:** listens to what devices announce about themselves over **SSDP/UPnP** (friendly name, manufacturer, exact model) and **mDNS/DNS-SD** (published services such as AirPlay, Google Cast or IPP printing), combines it with NetBIOS/DNS names, MAC vendors, randomized-MAC detection, open ports and the OS fingerprint, and sorts every host into one of 18 categories, each with its own icon: computer, laptop, server, router, access point, phone, tablet, printer, camera, TV, media player, speaker, game console, network storage, smart home, network device, this computer and unknown.
@@ -51,20 +83,15 @@ The program follows a layered architecture where each layer only imports from th
 - **Languages:** English, Español, Português, Français and Deutsch (*Settings › Language*, applied at once without restarting); security reports follow the chosen language. Diagnostic tool output stays in English, except *Diagnose my connection*, which follows the chosen language.
 - **Appearance:** light, dark or same as Windows (*Settings › Appearance*), applied at once.
 - Remembers window size and position, recent address ranges and options; keyboard shortcuts for every main action.
-- No persistent database and no network protocol of its own beyond local scanning; preferences live in `~/.weftscan/settings.json` (or in `WeftScan-data` next to the exe in portable mode).
-- Responsible use: the tool probes other machines and must only be used with permission.
+- No database and no account; preferences live in `~/.weftscan/settings.json` (or in `WeftScan-data` next to the exe in portable mode).
 
-## D. Technology Stack Specification
+## Screenshots
 
-| Category | Technology / Library |
-|----------|----------------------|
-| Language | Python 3.10+ (3.13 recommended) |
-| GUI | Tkinter / ttk (standard library) with a custom flat theme and drawn icons |
-| Networking | scapy, psutil, mac-vendor-lookup |
-| Packaging | PyInstaller |
-| Operating system | Windows |
+![Devices view showing a sample office network](docs/screenshots/devices.png)
 
-## E. Installation, Configuration and Deployment Guide
+![Overview page with statistics of the same sample network](docs/screenshots/overview.png)
+
+## Run from source
 
 ### System prerequisites
 
@@ -138,7 +165,23 @@ pip install pyinstaller
 pyinstaller WeftScan.spec   # -> dist\WeftScan.exe
 ```
 
-## F. Authorship Credits
+## How it is built
+
+The program follows a layered architecture where each layer only imports from the layers below it. The interface layer (Tkinter/ttk, using native Windows controls) talks to the user and sends requests to the actions layer. The actions layer coordinates with the analysis layer to interpret security findings. The analysis layer relies on the network and scanning layer to obtain device data. The network and scanning layer uses the domain models defined in the core layer. Data flows from the interface to the scanning engine, and results travel back the same way to be shown on screen. Long-running work runs on a worker thread that delivers results through a queue.Queue, and the main thread consumes them so the window never freezes. See [ARCHITECTURE.md](ARCHITECTURE.md) for details.
+
+| Category | Technology / Library |
+|----------|----------------------|
+| Language | Python 3.10+ (3.13 recommended) |
+| GUI | Tkinter / ttk (standard library) with a custom flat theme and drawn icons |
+| Networking | scapy, psutil, mac-vendor-lookup |
+| Packaging | PyInstaller |
+| Operating system | Windows |
+
+## Contributing and security
+
+Bug reports and ideas are welcome in [Issues](https://github.com/Matthew-Garay/WeftScan/issues/new/choose). To report a security problem privately, see [SECURITY.md](SECURITY.md).
+
+## Author
 
 Developed by: Matthew Ilveneff Garay Perez
 Email: 1911.garay.perez@gmail.com
