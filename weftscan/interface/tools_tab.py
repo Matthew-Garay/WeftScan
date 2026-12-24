@@ -48,6 +48,8 @@ class Tool:
     run: Callable[[dict[str, str]], ToolResult]
     #: Tools that only read local state need no target.
     needs_input: bool = True
+    #: ``run(values, say)``: the tool prints progress lines while it works.
+    streams: bool = False
     extra: dict = field(default_factory=dict)
 
 
@@ -62,7 +64,7 @@ TOOLS: tuple[Tool, ...] = (
     # -- Connectivity ---------------------------------------------------- #
     Tool("Diagnose my connection", "Connectivity",
          "Why is there no Internet? Checks each link on the way and says how to fix what fails.",
-         (), lambda v: diagnose.diagnosis(), needs_input=False),
+         (), lambda v, say: diagnose.diagnosis(say), needs_input=False, streams=True),
     Tool("Ping", "Connectivity", "ICMP echo: latency, packet loss and TTL.",
          (Field("host", "Host", "192.168.1.1 or example.com"),
           Field("count", "Count", "", "4", ("1", "4", "10", "20"))),
@@ -299,7 +301,10 @@ class ToolsTab(ttk.Frame):
     def _worker(self, tool: Tool, values: dict[str, str]) -> None:
         started = time.perf_counter()
         try:
-            result = tool.run(values)
+            if tool.streams:
+                result = tool.run(values, lambda text: self._results.put((None, text, 0.0)))
+            else:
+                result = tool.run(values)
         except Exception as exc:  # noqa: BLE001 - a tool must never kill the tab
             result = ToolResult(name=tool.name, ok=False, error=str(exc))
         self._results.put((tool, result, time.perf_counter() - started))
@@ -308,7 +313,10 @@ class ToolsTab(ttk.Frame):
         try:
             while True:
                 tool, result, elapsed = self._results.get_nowait()
-                self._show(tool, result, elapsed)
+                if tool is None:                # a progress line of a streaming tool
+                    self._write(result + "\n")
+                else:
+                    self._show(tool, result, elapsed)
         except queue.Empty:
             pass
         try:
@@ -331,9 +339,11 @@ class ToolsTab(ttk.Frame):
             pass
         body = result.output or "\n".join(result.lines)
         if body:
-            self._write(body.rstrip() + "\n")
+            # Fixed messages ("(no open ports)") are translated; data lines pass unchanged.
+            self._write("\n".join(map(tr, body.rstrip().splitlines())) + "\n")
         if not result.ok or result.error:
-            self._write(f"Error: {result.error or 'the tool reported a failure'}\n")
+            self._write(tr("Error: {0}").format(tr(result.error or "the tool reported a failure"))
+                        + "\n")
         self._write(tr("Completed in {0:.1f} s").format(elapsed) + "\n\n")
         self._state_label.configure(text=tr("{0}: completed in {1:.1f} s").format(tr(tool.name), elapsed))
         self._on_status(tr("{0} completed in {1:.1f} s").format(tr(tool.name), elapsed))

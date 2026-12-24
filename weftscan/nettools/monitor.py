@@ -24,6 +24,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
+from ..core.models import csv_safe
 from ..core.utils import is_elevated
 from ..i18n import tr
 
@@ -474,5 +475,6 @@ def export_csv(rows: list[dict], path: Path) -> Path:
         writer = csv.writer(handle)
         writer.writerow([name for name, _key in CSV_COLUMNS])
         for row in rows:
-            writer.writerow(["" if row.get(key) is None else row[key] for _name, key in CSV_COLUMNS])
+            writer.writerow([csv_safe("" if row.get(key) is None else row[key])
+                             for _name, key in CSV_COLUMNS])
     return path

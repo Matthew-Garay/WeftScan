@@ -46,7 +46,7 @@ The [user guide](docs/user-guide.md) walks through every page.
 
 ## Privacy
 
-WeftScan runs on your computer and has no account, no telemetry and no server of its own. Scan results stay on your disk. It contacts the Internet only when you ask it to: the **Internet test** measures against `speed.cloudflare.com`, **Diagnose my connection** uses the same check Windows itself does (`www.msftconnecttest.com`) and a connection to `1.1.1.1`, and the WHOIS / DNS tools query the servers you name.
+WeftScan runs on your computer and has no account, no telemetry and no server of its own. Scan results stay on your disk. Besides one check per start for a newer version on GitHub (*Settings › Check for updates at start* turns it off), it contacts the Internet only when you ask it to: the **Internet test** measures against `speed.cloudflare.com`, **Diagnose my connection** uses the same check Windows itself does (`www.msftconnecttest.com`) and a connection to `1.1.1.1`, and the WHOIS / DNS tools query the servers you name.
 
 ## Responsible use
 
@@ -74,13 +74,14 @@ WeftScan probes other machines. Only scan networks you own or are allowed to tes
 - **Plain-language ports:** the details panel explains what each common port is for and notes when it is unusual for that type of device.
 - **Router page:** opens the router's settings page in one click.
 - **Scheduled scans:** *Settings › Scheduled scans…* creates a daily or weekly Windows task that scans with the window closed, adds the scan to the history and writes an HTML report to a folder you choose.
+- **Updates and bug reports:** WeftScan tells you when a new version is out, and *Help › Report a bug…* copies the version, Windows details and the last log lines into a GitHub bug form.
 - **Portable mode:** a `WeftScan-data` folder next to `WeftScan.exe` keeps settings and history on the USB stick instead of the computer.
 - **Command line:** scan without the window and export to CSV/JSON, keep the scan in the history or write an HTML report (see below).
 - **Device actions (right-click or the Actions menu):** open with HTTP, HTTPS, FTP, Remote Desktop, SSH or shared folders; rescan, scan its /24 subnet, full 1-65535 port scan, ping, traceroute, TLS certificate, HTTP security headers; **power: Wake-on-LAN, remote shut down / restart / cancel** of Windows PCs; rename, favorites, copy. Several selected devices can be rescanned, woken or copied at once.
 - **Tools tab:** Diagnose my connection, Internet test, Ping, Traceroute, Port check, Wake-on-LAN, DNS lookup, Reverse DNS, DNS summary, Mail security (SPF/DMARC/MX), Zone transfer, WHOIS, TLS certificate, HTTP headers, Subnet calculator, Subnet split, IP-in-network, Network adapters, ARP table, Listening ports and Local exposure.
 - **Monitor tab:** continuous reachability checks with a summary line, latency, uptime and loss statistics, p95 and jitter per host, a latency chart of the selected host, CSV export, one-click *Watch all scanned devices*, an event log and an alert sound when a host goes down.
 - **Files:** save results as CSV or JSON, **reopen saved JSON results** later (File › Open results), and HTML / PDF security reports with a statistics section.
-- **Languages:** English, Español, Português, Français and Deutsch (*Settings › Language*, applied at once without restarting); security reports follow the chosen language. Diagnostic tool output stays in English, except *Diagnose my connection*, which follows the chosen language.
+- **Languages:** English, Español, Português, Français and Deutsch (*Settings › Language*, applied at once without restarting); security reports follow the chosen language. The first start follows the Windows display language. Tool messages are translated; the data tools return (DNS records, WHOIS fields) stays as the servers send it.
 - **Appearance:** light, dark or same as Windows (*Settings › Appearance*), applied at once.
 - Remembers window size and position, recent address ranges and options; keyboard shortcuts for every main action.
 - No database and no account; preferences live in `~/.weftscan/settings.json` (or in `WeftScan-data` next to the exe in portable mode).

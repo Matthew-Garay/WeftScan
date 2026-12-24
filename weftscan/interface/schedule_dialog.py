@@ -12,7 +12,8 @@ from ..i18n import tr
 from . import theme
 from .settings import Settings
 
-CHOICES = (("off", "Off"), ("daily", "Every day"), ("weekly", "Every week (Mondays)"))
+CHOICES = (("off", "Off"), ("daily", "Every day"), ("weekly", "Every week"))
+DAY_NAMES = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 
 
 class ScheduleDialog(tk.Toplevel):
@@ -32,6 +33,10 @@ class ScheduleDialog(tk.Toplevel):
         self.frequency = ttk.Combobox(frame, values=list(self._labels.values()),
                                       state="readonly", width=28)
         self.frequency.set(self._labels.get(settings.schedule, self._labels["off"]))
+        self.frequency.bind("<<ComboboxSelected>>", lambda _e: self._sync_day())
+        self._days = dict(zip(schedule.DAYS, (tr(name) for name in DAY_NAMES)))
+        self.day = ttk.Combobox(frame, values=list(self._days.values()), state="readonly", width=14)
+        self.day.set(self._days.get(settings.schedule_day, self._days["MON"]))
         self.time = ttk.Entry(frame, width=8)
         self.time.insert(0, settings.schedule_time)
         self.range = ttk.Entry(frame, width=30)
@@ -44,11 +49,11 @@ class ScheduleDialog(tk.Toplevel):
             side="left", padx=(theme.px(6), 0))
 
         for row, (caption, widget) in enumerate((
-                (tr("Scan"), self.frequency), (tr("At (HH:MM)"), self.time),
+                (tr("Scan"), self.frequency), (tr("Day"), self.day), (tr("At (HH:MM)"), self.time),
                 (tr("Range"), self.range), (tr("HTML report folder"), folder_row))):
             ttk.Label(frame, text=caption, style="Paper.TLabel").grid(
                 row=row, column=0, sticky="w", padx=(0, theme.px(10)), pady=theme.px(3))
-            widget.grid(row=row, column=1, sticky="w" if widget is self.time else "ew",
+            widget.grid(row=row, column=1, sticky="w" if widget in (self.time, self.day) else "ew",
                         pady=theme.px(3))
         ttk.Label(frame, style="PaperMuted.TLabel", wraplength=theme.px(420), justify="left",
                   text=tr("Windows runs the scan even when WeftScan is closed. Each scan is "
@@ -56,14 +61,19 @@ class ScheduleDialog(tk.Toplevel):
                           "empty to skip the report; leave the range empty to scan the "
                           "network you are on at the time.").format(
                               tr("Overview"), tr("Compare scans"))).grid(
-            row=4, column=0, columnspan=2, sticky="w", pady=(theme.px(10), theme.px(12)))
+            row=5, column=0, columnspan=2, sticky="w", pady=(theme.px(10), theme.px(12)))
         buttons = ttk.Frame(frame, style="Paper.TFrame")
-        buttons.grid(row=5, column=0, columnspan=2, sticky="e")
+        buttons.grid(row=6, column=0, columnspan=2, sticky="e")
         ttk.Button(buttons, text=tr("Save"), style="Accent.TButton", command=self.save).pack(
             side="left")
         ttk.Button(buttons, text=tr("Cancel"), command=self.destroy).pack(
             side="left", padx=(theme.px(6), 0))
         self.bind("<Escape>", lambda _e: self.destroy())
+        self._sync_day()
+
+    def _sync_day(self) -> None:
+        """The day only matters for a weekly scan."""
+        self.day.configure(state="readonly" if self._frequency() == "weekly" else "disabled")
 
     def _browse(self) -> None:
         folder = filedialog.askdirectory(parent=self, initialdir=self.folder.get() or None)
@@ -78,7 +88,8 @@ class ScheduleDialog(tk.Toplevel):
     def save(self) -> None:
         frequency = self._frequency()
         target, folder, at = self.range.get().strip(), self.folder.get().strip(), self.time.get()
-        ok, message = schedule.apply(frequency, at, target, folder, self._settings.language)
+        day = next(code for code, name in self._days.items() if name == self.day.get())
+        ok, message = schedule.apply(frequency, at, target, folder, self._settings.language, day)
         if not ok:
             messagebox.showerror(APP_NAME, tr(message) or tr("Could not create the task."),
                                  parent=self)
@@ -86,7 +97,9 @@ class ScheduleDialog(tk.Toplevel):
         settings = self._settings
         settings.schedule, settings.schedule_time = frequency, at.strip()
         settings.schedule_range, settings.schedule_folder = target, folder
+        settings.schedule_day = day
+        when = self.day.get() if frequency == "weekly" else self._labels[frequency].lower()
         self._on_saved(tr("Scheduled scans turned off.") if frequency == "off"
                        else tr("Scheduled scan saved: {0} at {1}.").format(
-                           self._labels[frequency].lower(), settings.schedule_time))
+                           when, settings.schedule_time))
         self.destroy()

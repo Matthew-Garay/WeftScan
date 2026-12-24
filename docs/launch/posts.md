@@ -25,7 +25,7 @@ I look after a few small networks (home, family, a small office) and kept juggli
 - Scheduled scans through Task Scheduler that write an HTML report
 - Portable: one .exe, and a `WeftScan-data` folder next to it keeps everything on a USB stick
 
-**Privacy:** no account, no telemetry, no server of its own. It only goes online for the tools that need to (speed test, connection diagnosis, WHOIS/DNS).
+**Privacy:** no account, no telemetry, no server of its own. It only goes online for the tools that need to (speed test, connection diagnosis, WHOIS/DNS) and for an update check at start, which you can turn off.
 
 **Honest caveats**
 

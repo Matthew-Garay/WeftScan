@@ -18,6 +18,7 @@ from ..core.utils import plan_targets
 
 TASK_NAME = "WeftScan scheduled scan"
 FREQUENCIES = ("off", "daily", "weekly")
+DAYS = ("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN")
 #: schtasks rejects a /TR longer than this.
 MAX_COMMAND = 261
 
@@ -40,7 +41,7 @@ def scan_command(target: str, folder: str, language: str = "en",
     return " ".join(arg for arg in args if arg)
 
 
-def create_command(frequency: str, at: str, command: str) -> list[str]:
+def create_command(frequency: str, at: str, command: str, day: str = "MON") -> list[str]:
     """``schtasks`` arguments that create (or replace) the task. Raises ValueError."""
     if frequency not in ("daily", "weekly"):
         raise ValueError(f"unknown frequency {frequency!r}")
@@ -49,13 +50,15 @@ def create_command(frequency: str, at: str, command: str) -> list[str]:
         raise ValueError("Time must be HH:MM, for example 08:30")
     if len(command) > MAX_COMMAND:
         raise ValueError("The program path or report folder is too long for a scheduled task")
-    schedule = ["/SC", "DAILY"] if frequency == "daily" else ["/SC", "WEEKLY", "/D", "MON"]
+    if day not in DAYS:
+        raise ValueError(f"unknown day {day!r}")
+    schedule = ["/SC", "DAILY"] if frequency == "daily" else ["/SC", "WEEKLY", "/D", day]
     return ["schtasks", "/Create", "/F", "/TN", TASK_NAME, *schedule,
             "/ST", f"{int(match[1]):02d}:{match[2]}", "/TR", command]
 
 
 def apply(frequency: str, at: str, target: str, folder: str,
-          language: str = "en") -> tuple[bool, str]:
+          language: str = "en", day: str = "MON") -> tuple[bool, str]:
     """Create, replace or delete the task. ``(ok, message)``; never raises."""
     if frequency == "off":
         # Deleting a task that does not exist is fine: the goal is "no task".
@@ -65,7 +68,7 @@ def apply(frequency: str, at: str, target: str, folder: str,
     if target and (plan_targets(target).is_empty or '"' in target or target.startswith("-")):
         return False, "Invalid range"
     try:
-        command = create_command(frequency, at, scan_command(target, folder, language))
+        command = create_command(frequency, at, scan_command(target, folder, language), day)
     except ValueError as exc:
         return False, str(exc)
     code, out, err = run_command(command)

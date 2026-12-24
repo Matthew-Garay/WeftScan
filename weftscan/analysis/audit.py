@@ -14,7 +14,7 @@ import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 
-from ..core.models import USER_AGENT, Device, HttpReport, SecurityFinding, TlsReport
+from ..core.models import USER_AGENT, HttpReport, TlsReport
 
 #: HTTP headers that harden a site when present: (header, severity, meaning).
 SECURITY_HEADERS: tuple[tuple[str, str, str], ...] = (
@@ -37,14 +37,14 @@ RISKY_PORTS: dict[int, tuple[str, str]] = {
     445: ("high", "SMB exposed: EternalBlue attack surface"),
     512: ("medium", "rexec enabled"),
     513: ("medium", "rlogin enabled"),
-    514: ("low", "Syslog expuesto"),
+    514: ("low", "Syslog exposed"),
     873: ("high", "Unencrypted rsync"),
     1080: ("low", "SOCKS proxy: usable for pivoting"),
     2049: ("high", "NFS exposed: file system access"),
     3306: ("high", "MySQL reachable from the network"),
     3389: ("medium", "RDP exposed: brute-force target"),
     5432: ("high", "PostgreSQL reachable from the network"),
-    5900: ("medium", "VNC: suele usar contrasenas cortas"),
+    5900: ("medium", "VNC: often protected by a short password"),
     6379: ("critical", "Redis without TLS: RCE on old versions"),
     9200: ("high", "Elasticsearch without authentication"),
     11211: ("medium", "Memcached without authentication"),
@@ -237,44 +237,3 @@ def _http_findings(report: HttpReport) -> list[tuple[str, str]]:
             findings.append(("low", "Cookie without the HttpOnly attribute"))
 
     return findings
-
-
-# ---------------------------------------------------------------------------
-# Device risk
-# ---------------------------------------------------------------------------
-
-def audit_device(device: Device) -> list[SecurityFinding]:
-    """
-    Generate security findings for one discovered device.
-
-    The offline heuristics run first because they cost nothing; the network
-    probes that follow are the expensive part and only cover what the
-    heuristics did not, namely the certificate and the vendor prefix.
-    """
-    from .exposure import exposure_findings
-
-    findings: list[SecurityFinding] = exposure_findings(device)
-
-    if device.mac_address and not device.vendor:
-        findings.append(
-            SecurityFinding(
-                "info", "MAC without vendor",
-                "Unregistered OUI prefix (probably a randomised MAC)", device.ip_address,
-            )
-        )
-
-    for port in device.open_ports:
-        if port.is_open and port.number in (443, 8443):
-            tls = inspect_tls(device.ip_address, port.number)
-            for issue in tls.findings:
-                severity = "high" if "EXPIRED" in issue or "Obsolete" in issue else "info"
-                findings.append(
-                    SecurityFinding(severity, f"TLS/{port.number}", issue, device.ip_address)
-                )
-
-    return sorted(findings, key=lambda item: item.sort_weight)
-
-
-def risk_score(findings: list[SecurityFinding]) -> int:
-    """Fold findings into a 0-100 risk score, where higher means worse."""
-    return min(100, sum(_SEVERITY_WEIGHTS.get(f.severity, 0) for f in findings))

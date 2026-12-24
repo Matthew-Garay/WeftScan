@@ -25,8 +25,23 @@ LANGUAGES: dict[str, str] = {
     "en": "English", "es": "Español", "pt": "Português", "fr": "Français", "de": "Deutsch",
 }
 
+#: Windows primary language id (LANGID & 0x3FF) -> our code.
+_WINDOWS_LANGUAGES = {0x09: "en", 0x0A: "es", 0x16: "pt", 0x0C: "fr", 0x07: "de"}
+
 _language = DEFAULT_LANGUAGE
 _catalog: dict[str, str] = {}
+
+
+def system_language(langid: int | None = None) -> str:
+    """The Windows display language when WeftScan speaks it, else English."""
+    if langid is None:
+        try:
+            import ctypes
+
+            langid = ctypes.windll.kernel32.GetUserDefaultUILanguage()
+        except (AttributeError, OSError):   # not Windows
+            return DEFAULT_LANGUAGE
+    return _WINDOWS_LANGUAGES.get(langid & 0x3FF, DEFAULT_LANGUAGE)
 
 
 def _locales_dir() -> Path:

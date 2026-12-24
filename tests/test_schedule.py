@@ -15,16 +15,16 @@ class ScheduleTests(unittest.TestCase):
         self.assertEqual(command, '"C:\\W.exe" -q --save-history --lang en')
 
     def test_create_command(self):
-        args = schedule.create_command("weekly", "7:05", "x")
-        self.assertEqual(args[args.index("/SC"):], ["/SC", "WEEKLY", "/D", "MON",
+        args = schedule.create_command("weekly", "7:05", "x", "SAT")
+        self.assertEqual(args[args.index("/SC"):], ["/SC", "WEEKLY", "/D", "SAT",
                                                      "/ST", "07:05", "/TR", "x"])
         self.assertIn("DAILY", schedule.create_command("daily", "23:59", "x"))
 
     def test_bad_input_is_refused(self):
-        for frequency, at, command in (("daily", "24:00", "x"), ("daily", "8", "x"),
-                                       ("hourly", "08:00", "x"), ("daily", "08:00", "x" * 300)):
+        for case in (("daily", "24:00", "x"), ("daily", "8", "x"),
+                                       ("hourly", "08:00", "x"), ("weekly", "08:00", "x", "XYZ"), ("daily", "08:00", "x" * 300)):
             with self.assertRaises(ValueError):
-                schedule.create_command(frequency, at, command)
+                schedule.create_command(*case)
 
     def test_a_range_the_scanner_would_reject_never_reaches_the_task(self):
         from unittest import mock

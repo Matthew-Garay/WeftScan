@@ -203,7 +203,8 @@ adapters, ARP table, listening ports and local exposure (VPNs and proxies).
 
 ## 13. Language and appearance
 
-- *Settings › Language*: English, Español, Português, Français, Deutsch.
+- *Settings › Language*: English, Español, Português, Français, Deutsch. The
+  first start picks the language Windows is set to.
 - *Settings › Appearance*: Light, Dark or Same as Windows.
 
 Both apply at once, without restarting and without losing results, the
@@ -214,8 +215,8 @@ to end.
 
 ## 14. Scheduled scans and the command line
 
-*Settings › Scheduled scans…* has Windows run a scan every day or every
-Monday at the time you choose, even with WeftScan closed. Each scan joins
+*Settings › Scheduled scans…* has Windows run a scan every day, or once a
+week on the day you pick, at the time you choose, even with WeftScan closed. Each scan joins
 the history (so it shows in the Overview and in *Compare scans*), and if you
 pick a folder an HTML report named `weftscan-DATE.html` is written there.
 Leave the range empty to scan whatever network the computer is on at the
@@ -231,7 +232,19 @@ file.json` saves results, `--save-history` adds the scan to the history,
 `--report-dir FOLDER --lang es` writes a Spanish HTML report there, and
 `--fail-on-risk 40` makes the exit code 3 when a host scores 40 or more.
 
-## 15. Troubleshooting
+## 15. Updates, bug reports and the log
+
+- WeftScan asks GitHub once per start whether a newer version exists and
+  offers the download page when there is one. *Help › Check for updates*
+  asks on demand; *Settings › Check for updates at start* turns the automatic
+  check off.
+- Errors are written to `weftscan.log` in the data folder
+  (`%USERPROFILE%\.weftscan`, or `WeftScan-data` in portable mode).
+- *Help › Report a bug…* copies the version, Windows details and the last
+  log lines, then opens the bug form on GitHub: paste them there, removing any
+  address you prefer not to share.
+
+## 16. Troubleshooting
 
 | Symptom | Cause and fix |
 |---|---|
@@ -243,4 +256,5 @@ file.json` saves results, `--save-history` adds the scan to the history,
 | Wi-Fi page lists no networks | Turn on Location for apps in Windows settings, then Refresh |
 | A device keeps the wrong type | Rename… (F2) › Type |
 | No Internet and you do not know why | Tools › Diagnose my connection |
+| Something failed or froze | Help › Report a bug… |
 | The scheduled scan did not run | The computer was off or asleep at that time; open the Task Scheduler and look for "WeftScan scheduled scan" |

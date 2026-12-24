@@ -459,9 +459,23 @@ class ScheduleAndRouter(WindowTestCase):
             dialog.time.delete(0, "end")
             dialog.time.insert(0, "07:30")
             dialog.save()
-        apply.assert_called_once_with("daily", "07:30", "10.0.0.0/24", "", "en")
+        apply.assert_called_once_with("daily", "07:30", "10.0.0.0/24", "", "en", "MON")
         self.assertEqual((self.app.settings.schedule, self.app.settings.schedule_time),
                          ("daily", "07:30"))
+
+    def test_weekly_scan_on_a_chosen_day(self):
+        from unittest import mock
+        from weftscan.interface import schedule_dialog
+        with mock.patch.object(schedule_dialog.schedule, "apply", return_value=(True, "")) as apply:
+            dialog = schedule_dialog.ScheduleDialog(self.app, self.app.settings, "", lambda _t: None)
+            self.assertIn("disabled", dialog.day.state())          # off: no day to pick
+            dialog.frequency.set(dialog._labels["weekly"])
+            dialog._sync_day()
+            self.assertNotIn("disabled", dialog.day.state())
+            dialog.day.set(dialog._days["FRI"])
+            dialog.save()
+        self.assertEqual(apply.call_args.args[-1], "FRI")
+        self.assertEqual(self.app.settings.schedule_day, "FRI")
 
     def test_refused_schedule_keeps_the_dialog_open(self):
         from unittest import mock
@@ -490,3 +504,45 @@ class ScheduleAndRouter(WindowTestCase):
             router.details.clear()
             self.app._open_router_page()
         web.assert_called_once_with("10.0.0.1", 80)
+
+
+class HelpMenu(WindowTestCase):
+
+    def test_update_found_offers_the_download_page(self):
+        from unittest import mock
+        from weftscan.interface import menus
+        with mock.patch.object(menus.messagebox, "askyesno", return_value=True) as ask, \
+                mock.patch.object(menus.webbrowser, "open") as browser:
+            self.app._show_update("9.9.9", quiet=True)
+        self.assertIn("9.9.9", ask.call_args.args[1])
+        browser.assert_called_once_with(menus.RELEASES_PAGE)
+
+    def test_quiet_check_says_nothing_without_news(self):
+        from unittest import mock
+        from weftscan.interface import menus
+        with mock.patch.object(menus.messagebox, "showinfo") as info, \
+                mock.patch.object(menus.messagebox, "askyesno") as ask:
+            self.app._show_update("", quiet=True)
+            self.app._show_update(None, quiet=True)
+            ask.assert_not_called()
+            info.assert_not_called()
+            self.app._show_update(None, quiet=False)       # asked by hand: say it failed
+        self.assertIn("GitHub", info.call_args.args[1])
+
+    def test_bug_report_has_version_and_log_tail(self):
+        from unittest import mock
+        from weftscan.interface import menus
+        from weftscan.core.models import APP_VERSION
+        log_dir = Path(self._tmp.name)
+        (log_dir / menus.LOG_NAME).write_text("line 1\nERROR boom\n", encoding="utf-8")
+        with mock.patch.object(menus, "data_dir", return_value=log_dir):
+            text = self.app.bug_report_text()
+        self.assertIn(f"WeftScan {APP_VERSION}", text)
+        self.assertTrue(text.endswith("ERROR boom"))
+
+    def test_an_error_in_a_callback_is_logged_not_fatal(self):
+        try:
+            raise ValueError("boom")
+        except ValueError as exc:
+            with self.assertLogs("weftscan.interface.ui", "ERROR"):
+                self.app.report_callback_exception(type(exc), exc, exc.__traceback__)

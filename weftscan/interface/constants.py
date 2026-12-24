@@ -13,3 +13,5 @@ TAB_MAP = "Map"
 
 SMB_PORTS = {139, 445}
 WINDOWS_PORTS = {135, 139, 445, 3389}
+GUIDE_URL = "https://github.com/Matthew-Garay/WeftScan/blob/master/docs/user-guide.md"
+BUG_URL = "https://github.com/Matthew-Garay/WeftScan/issues/new?template=bug.yml"

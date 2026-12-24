@@ -15,7 +15,7 @@ PortState = Literal["open", "closed", "filtered"]
 
 #: Product identity, shared by the window, the reports and the HTTP probes.
 APP_NAME = "WeftScan"
-APP_VERSION = "5.2.0"
+APP_VERSION = "5.3.0"
 USER_AGENT = f"{APP_NAME}/{APP_VERSION}"
 
 #: Ports most often exposed by reachable machines. Kept as the fallback name
@@ -58,6 +58,14 @@ MIN_WINDOW_WIDTH = 1024
 
 #: Minimum height of the results table (px).
 TABLE_MIN_HEIGHT = 380
+
+
+def csv_safe(value: object) -> object:
+    """A cell Excel will show as text: device names come from the network, and a
+    device calling itself ``=HYPERLINK(...)`` must not become a formula."""
+    if isinstance(value, str) and len(value) > 1 and value[0] in "=+-@\t\r":
+        return "'" + value
+    return value
 
 
 def normalize_mac_address(mac_address: str | None) -> str | None:

@@ -18,7 +18,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Iterable, Sequence
 
-from ..core.models import Device
+from ..core.models import csv_safe, Device
 
 #: Column order, matching :meth:`Device.to_row`. Kept in English so the file
 #: reads the same whatever language the operator was working in.
@@ -44,7 +44,7 @@ def export_csv(devices: Iterable[Device], path: str | Path) -> Path:
         writer = csv.writer(handle, delimiter=";")
         writer.writerow(CSV_HEADERS)
         for device in devices:
-            writer.writerow(device.to_row())
+            writer.writerow(map(csv_safe, device.to_row()))
     return target
 
 

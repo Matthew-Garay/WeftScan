@@ -72,6 +72,17 @@ class DiagnoseTests(unittest.TestCase):
         self.assertIn("-> restart it", text)
         self.assertIn("1 problem(s)", text)
 
+    def test_steps_are_reported_as_they_finish(self):
+        heard = []
+        with mock.patch.object(dg, "diagnose", side_effect=lambda on_step: [
+                on_step(step) or step for step in (dg.Step("Router", "ok", "answers-fast"),
+                                                   dg.Step("IPv6", "info", "no"))]):
+            result = dg.diagnosis(heard.append)
+        self.assertEqual(len(heard), 2)
+        self.assertIn("answers-fast", heard[0])
+        self.assertNotIn("answers-fast", result.output)   # already printed live
+        self.assertIn("Everything looks fine.", result.output)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -206,7 +206,7 @@ class ScannerApp(MenusMixin, DeviceActionsMixin, ReportsMixin, tk.Tk):
         self._build_layout()
         self._load_options()
         self._refresh_favorites()
-        self._refresh_overview()
+        self._load_history_in_background()
         self._update_summary()
         self._tree.set_empty_message(tr(
             "No results yet.\nPress Scan (F5) to look for devices on your network."))
@@ -222,6 +222,11 @@ class ScannerApp(MenusMixin, DeviceActionsMixin, ReportsMixin, tk.Tk):
                 self.state("zoomed")
             except tk.TclError:
                 pass
+
+    def report_callback_exception(self, exc, value, tb) -> None:
+        """A bug in a button or timer: log it (the exe has no console) and keep running."""
+        logger.error("Error in the window", exc_info=(exc, value, tb))
+        self._set_status(tr("Something went wrong. Help › Report a bug… copies the details."))
 
     # ------------------------------------------------------------------ #
     # Window helpers
@@ -962,6 +967,20 @@ class ScannerApp(MenusMixin, DeviceActionsMixin, ReportsMixin, tk.Tk):
         if self._language_pending:
             self._apply_language()
 
+    def _load_history_in_background(self) -> None:
+        """Read the saved scans off the main thread, then draw the Overview from them."""
+        folder = self._history_dir()
+
+        def load() -> None:
+            try:
+                for _scan in scans(folder):
+                    pass                      # fills history's per-file cache
+            except OSError:
+                pass
+            self._call_soon(self._refresh_overview)
+
+        threading.Thread(target=load, name="history-load", daemon=True).start()
+
     def _refresh_overview(self) -> None:
         """Redraw the Overview from the results on screen and the saved history."""
         try:
@@ -971,8 +990,6 @@ class ScannerApp(MenusMixin, DeviceActionsMixin, ReportsMixin, tk.Tk):
         self._overview.show(self._sorted_devices(), history, new=len(self._new_devices),
                             gone=len(self._gone), scanned=self._last_range)
         try:
-            # shortcut: re-reads up to 200 history files after each scan (well under a
-            # second); cache per file if the history ever grows much larger.
             self._inventory = inventory(folder=self._history_dir())
         except OSError:
             self._inventory = {}
@@ -1352,6 +1369,8 @@ def launch() -> None:
     """Create the main window and start the tkinter event loop."""
     theme.enable_dpi_awareness()
     app = ScannerApp()
+    if app.settings.check_updates:
+        app.after(4000, app.check_for_updates)     # once the window is up; silent unless news
     app.mainloop()
 
 

@@ -23,7 +23,7 @@ consumers of the scanning core do not pay for the tkinter import.
 """
 
 from .analysis import audit
-from .analysis.audit import audit_device, audit_http, inspect_tls, risk_score
+from .analysis.audit import audit_http, inspect_tls
 from .core.models import (
     Device,
     HttpReport,
@@ -48,10 +48,8 @@ __all__ = [
     "TlsReport",
     "HttpReport",
     "SecurityFinding",
-    "audit_device",
     "audit_http",
     "inspect_tls",
-    "risk_score",
     "tools",
     "audit",
 ]

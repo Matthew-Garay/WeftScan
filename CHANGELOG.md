@@ -1,5 +1,27 @@
 # Changelog
 
+## 5.3.0
+
+- **First start in your language:** WeftScan follows the Windows display
+  language (English, Spanish, Portuguese, French or German).
+- **Update check:** once per start WeftScan asks GitHub whether a newer
+  version exists and offers the download page; *Help › Check for updates*
+  asks on demand and *Settings › Check for updates at start* turns it off.
+- **Bug reports:** errors go to `weftscan.log` in the data folder, and
+  *Help › Report a bug…* copies the version, Windows details and the last log
+  lines into a GitHub bug form. Errors in the window are logged instead of lost.
+- **Weekly scheduled scans on the day you pick.**
+- **Diagnose my connection** shows each step as soon as it is checked.
+- Tool messages and errors are translated; the command line's Type column
+  follows `--lang`.
+- **Faster history:** saved scans are read once and cached, and the first
+  read happens in the background. With 200 saved scans the window no longer
+  freezes for seconds after every scan.
+- **Safer CSV:** device names that start like a spreadsheet formula are
+  written as text in every CSV export, so a device naming itself `=...`
+  cannot run a formula in Excel.
+- Removed unused code (`audit_device`, `risk_score`).
+
 ## 5.2.0
 
 - **Diagnose my connection** (Tools): adapter, IP address (DHCP, fixed or

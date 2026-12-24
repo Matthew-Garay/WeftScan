@@ -20,6 +20,7 @@ import textwrap
 import time
 import urllib.request
 from dataclasses import dataclass
+from typing import Callable
 
 from ..core.models import ToolResult
 from ..core.ping import ping_once, run_command
@@ -38,6 +39,9 @@ PROBE_BODY = "Microsoft Connect Test"
 PUBLIC_V4 = ("1.1.1.1", 443)
 PUBLIC_V6 = ("2606:4700:4700::1111", 443)
 SLOW_MS = 150
+#: Every step name, so the console columns line up before all steps are known.
+STEP_NAMES = ("Network adapter", "IP address", "Router", "DNS servers", "Name resolution",
+              "Internet", "Latency", "IPv6")
 
 _PS_SETTINGS = (
     "$ip=@(Get-NetIPAddress -AddressFamily IPv4 | ForEach-Object "
@@ -147,17 +151,29 @@ def _web_check() -> str:
 # --------------------------------------------------------------------------- #
 # The checklist
 # --------------------------------------------------------------------------- #
-def diagnose() -> list[Step]:
-    """Every step in order; stops early when a later one cannot work anyway."""
+def diagnose(on_step: Callable[[Step], None] | None = None) -> list[Step]:
+    """Every step in order; stops early when a later one cannot work anyway.
+
+    ``on_step`` hears about each step as soon as it is decided, so the page
+    can show progress during the slower probes.
+    """
+    steps: list[Step] = []
+
+    def add(step: Step) -> None:
+        steps.append(step)
+        if on_step:
+            on_step(step)
+
     adapter = _adapter()
     if adapter is None:
-        return [Step("Network adapter", FAIL, tr("No network adapter is connected."),
-                     tr("Plug in the network cable or connect to a Wi-Fi network, "
-                        "and check that airplane mode is off."))]
-    steps = [Step("Network adapter", OK, adapter.name)]
+        add(Step("Network adapter", FAIL, tr("No network adapter is connected."),
+                 tr("Plug in the network cable or connect to a Wi-Fi network, "
+                    "and check that airplane mode is off.")))
+        return steps
+    add(Step("Network adapter", OK, adapter.name))
 
     if adapter.is_link_local:
-        steps.append(Step("IP address", FAIL,
+        add(Step("IP address", FAIL,
                           tr("{0}: Windows did not get an address from the router.")
                           .format(adapter.address),
                           tr("Restart the router, then run \"ipconfig /renew\" "
@@ -165,78 +181,85 @@ def diagnose() -> list[Step]:
         return steps
     origin, dns = parse_ip_settings(_ip_settings_raw(), adapter.address)
     how = {"Dhcp": tr("assigned by the router (DHCP)"), "Manual": tr("set by hand")}.get(origin)
-    steps.append(Step("IP address", OK, f"{adapter.address}, {how}" if how else adapter.address))
+    add(Step("IP address", OK, f"{adapter.address}, {how}" if how else adapter.address))
 
     gateway = default_gateway()
     if not gateway:
-        steps.append(Step("Router", FAIL, tr("No router (default gateway) is configured."),
+        add(Step("Router", FAIL, tr("No router (default gateway) is configured."),
                           tr("Set the adapter to get its address automatically (DHCP), "
                              "or add the router's address as the gateway.")))
         return steps
     router_ms = _reach_ms(gateway)
     if router_ms is None:
-        steps.append(Step("Router", FAIL, tr("The router ({0}) does not answer.").format(gateway),
+        add(Step("Router", FAIL, tr("The router ({0}) does not answer.").format(gateway),
                           tr("Restart the router and check the cable or the Wi-Fi signal.")))
         return steps
-    steps.append(Step("Router", OK, tr("{0} answers in {1:.0f} ms").format(gateway, router_ms)))
+    add(Step("Router", OK, tr("{0} answers in {1:.0f} ms").format(gateway, router_ms)))
 
     if dns:
-        steps.append(Step("DNS servers", OK, ", ".join(dns)))
+        add(Step("DNS servers", OK, ", ".join(dns)))
     elif origin:   # only when the settings could be read at all
-        steps.append(Step("DNS servers", WARN, tr("No DNS servers are configured."),
+        add(Step("DNS servers", WARN, tr("No DNS servers are configured."),
                           tr("Set the adapter's DNS to automatic, or use 1.1.1.1 and 8.8.8.8.")))
 
     resolves = _resolves(PROBE_HOST)
     internet_ms = _tcp_ms(PUBLIC_V4)
     if resolves:
-        steps.append(Step("Name resolution", OK, tr("Names resolve to addresses.")))
+        add(Step("Name resolution", OK, tr("Names resolve to addresses.")))
     elif internet_ms is not None:
-        steps.append(Step("Name resolution", FAIL,
+        add(Step("Name resolution", FAIL,
                           tr("Names do not resolve, but the Internet answers by address."),
                           tr("Change the DNS servers to 1.1.1.1 and 8.8.8.8 in the adapter "
                              "settings, or restart the router.")))
     else:
-        steps.append(Step("Name resolution", FAIL, tr("Names do not resolve.")))
+        add(Step("Name resolution", FAIL, tr("Names do not resolve.")))
 
     web = _web_check() if resolves else ""
     if web == "portal":
-        steps.append(Step("Internet", WARN,
+        add(Step("Internet", WARN,
                           tr("A sign-in page intercepts the connection "
                              "(hotel, café or airport Wi-Fi)."),
                           tr("Open a web browser and accept the network's terms or sign in.")))
     elif web == "ok" or internet_ms is not None:
-        steps.append(Step("Internet", OK, tr("Connected to the Internet.")))
+        add(Step("Internet", OK, tr("Connected to the Internet.")))
     else:
-        steps.append(Step("Internet", FAIL, tr("The router works but there is no Internet past it."),
+        add(Step("Internet", FAIL, tr("The router works but there is no Internet past it."),
                           tr("Restart the modem and the router; if it persists, "
                              "call your Internet provider.")))
         return steps
 
     if internet_ms is not None:
         slow = internet_ms > SLOW_MS
-        steps.append(Step("Latency", WARN if slow else OK,
+        add(Step("Latency", WARN if slow else OK,
                           tr("{0:.0f} ms to the Internet").format(internet_ms),
                           tr("Close large downloads, move closer to the router "
                              "or use a cable.") if slow else ""))
 
-    steps.append(Step("IPv6", OK, tr("Available.")) if _tcp_ms(PUBLIC_V6, tries=1) is not None
+    add(Step("IPv6", OK, tr("Available.")) if _tcp_ms(PUBLIC_V6, tries=1) is not None
                  else Step("IPv6", INFO, tr("Not available (normal on many home networks).")))
     return steps
 
 
-def diagnosis() -> ToolResult:
-    """The Tools page entry: the checklist as console lines."""
-    result = ToolResult(name="Diagnose my connection")
-    steps = diagnose()
-    width = max(len(tr(step.name)) for step in steps) + 2
+def _lines(step: Step) -> list[str]:
+    width = max(len(tr(name)) for name in STEP_NAMES) + 2
     indent = " " * (6 + width)
-    for step in steps:
-        detail = textwrap.wrap(step.detail, 64) or [""]
-        result.lines.append(f"  {SYMBOL[step.status]}  {tr(step.name).ljust(width)}{detail[0]}")
-        result.lines += [indent + line for line in detail[1:]]
-        if step.fix:
-            result.lines += textwrap.wrap(step.fix, 64 + len(indent), initial_indent=indent + "-> ",
-                                          subsequent_indent=indent + "   ")
+    detail = textwrap.wrap(step.detail, 64) or [""]
+    lines = [f"  {SYMBOL[step.status]}  {tr(step.name).ljust(width)}{detail[0]}"]
+    lines += [indent + line for line in detail[1:]]
+    if step.fix:
+        lines += textwrap.wrap(step.fix, 64 + len(indent), initial_indent=indent + "-> ",
+                               subsequent_indent=indent + "   ")
+    return lines
+
+
+def diagnosis(say: Callable[[str], None] | None = None) -> ToolResult:
+    """The Tools page entry. With ``say`` each step is printed as it finishes and
+    the result holds only the summary; without it, everything comes at the end."""
+    result = ToolResult(name="Diagnose my connection")
+    steps = diagnose((lambda step: say("\n".join(_lines(step)))) if say else None)
+    if not say:
+        for step in steps:
+            result.lines += _lines(step)
     problems = sum(step.status in (WARN, FAIL) for step in steps)
     result.lines += ["", "  " + (tr("Everything looks fine.") if not problems else
                                  tr("{0} problem(s) found: follow the arrows above.")

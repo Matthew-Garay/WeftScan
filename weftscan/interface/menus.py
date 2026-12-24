@@ -5,7 +5,9 @@ Part of :class:`ui.ScannerApp`; split out of ui.py so each file has one job.
 
 from __future__ import annotations
 
+import platform
 import sys
+import threading
 import tkinter as tk
 import webbrowser
 from tkinter import messagebox
@@ -13,11 +15,14 @@ from ..i18n import tr
 from .. import i18n
 from ..actions.menu import best_web_port, open_ftp, open_web
 from ..core.models import APP_NAME, APP_VERSION
+from ..actions.updates import RELEASES_PAGE, newer_release
+from ..core.paths import LOG_NAME, data_dir, is_portable
 from ..core.utils import default_gateway
 from .compare_dialog import CompareDialog
 from .schedule_dialog import ScheduleDialog
 from .widgets import device_row, open_ports
-from .constants import APP_AUTHOR, SMB_PORTS, TAB_MONITOR, TAB_TOOLS, WINDOWS_PORTS
+from .constants import (APP_AUTHOR, BUG_URL, GUIDE_URL, SMB_PORTS, TAB_MONITOR, TAB_TOOLS,
+                        WINDOWS_PORTS)
 
 
 class MenusMixin:
@@ -117,6 +122,9 @@ class MenusMixin:
             m_look.add_radiobutton(label=tr(name), value=code, variable=self._appearance_var,
                                    command=self._change_appearance)
         m_cfg.add_cascade(label=tr("Appearance"), menu=m_look)
+        self._updates_var = tk.BooleanVar(self, value=self.settings.check_updates)
+        m_cfg.add_checkbutton(label=tr("Check for updates at start"), variable=self._updates_var,
+                              command=self._toggle_update_check)
         if sys.platform == "win32" and not self._elevated:
             m_cfg.add_separator()
             m_cfg.add_command(label=tr("Restart as administrator"), command=self._restart_elevated)
@@ -124,6 +132,10 @@ class MenusMixin:
 
         m_help = tk.Menu(bar, tearoff=0)
         m_help.add_command(label=tr("Quick guide"), accelerator="F1", command=self._show_help)
+        m_help.add_command(label=tr("User guide (online)"), command=lambda: webbrowser.open(GUIDE_URL))
+        m_help.add_command(label=tr("Check for updates"), command=lambda: self.check_for_updates(False))
+        m_help.add_command(label=tr("Report a bug…"), command=self._report_bug)
+        m_help.add_separator()
         m_help.add_command(label=tr("About {0}").format(APP_NAME), command=self._show_about)
         bar.add_cascade(label=tr("Help"), menu=m_help)
 
@@ -290,6 +302,50 @@ class MenusMixin:
             webbrowser.open(admin)
         else:
             open_web(gateway, (best_web_port(dev) if dev else None) or 80)
+
+    def _toggle_update_check(self) -> None:
+        self.settings.check_updates = bool(self._updates_var.get())
+        self.settings.save()
+
+    def check_for_updates(self, quiet: bool = True) -> None:
+        """Ask GitHub on a thread; ``quiet`` stays silent unless there is news."""
+        def work() -> None:
+            version = newer_release(APP_VERSION)
+            self._call_soon(lambda: self._show_update(version, quiet))
+
+        threading.Thread(target=work, name="update-check", daemon=True).start()
+
+    def _show_update(self, version: str | None, quiet: bool) -> None:
+        if version:
+            if messagebox.askyesno(APP_NAME, tr(
+                    "WeftScan {0} is available (you have {1}). Open the download page?").format(
+                    version, APP_VERSION), parent=self):
+                webbrowser.open(RELEASES_PAGE)
+        elif not quiet:
+            messagebox.showinfo(APP_NAME, tr("You have the latest version ({0}).").format(APP_VERSION)
+                                if version == "" else
+                                tr("Could not reach GitHub to check for updates."), parent=self)
+
+    def bug_report_text(self) -> str:
+        """Version, system and the end of the log: what a bug report needs."""
+        log = data_dir() / LOG_NAME
+        try:
+            tail = log.read_text(encoding="utf-8", errors="replace").splitlines()[-40:]
+        except OSError:
+            tail = []
+        lines = [f"WeftScan {APP_VERSION}", f"Windows: {platform.platform()}",
+                 f"Python: {platform.python_version()}" + (" (exe)" if getattr(sys, "frozen", False) else ""),
+                 f"Administrator: {'yes' if self._elevated else 'no'}",
+                 f"Language: {self.settings.language}", f"Portable: {'yes' if is_portable() else 'no'}"]
+        return "\n".join(lines + (["", "Last log lines:", *tail] if tail else []))
+
+    def _report_bug(self) -> None:
+        self.clipboard_clear()
+        self.clipboard_append(self.bug_report_text())
+        messagebox.showinfo(APP_NAME, tr(
+            "The version, Windows details and the last log lines were copied. Paste them into "
+            "the form that opens now; remove any address you prefer not to share."), parent=self)
+        webbrowser.open(BUG_URL)
 
     def _show_about(self) -> None:
         messagebox.showinfo(

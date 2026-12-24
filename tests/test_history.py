@@ -58,6 +58,19 @@ class History(unittest.TestCase):
         (self.folder / "scan-20261217-100000.json").write_text("{broken", encoding="utf-8")
         self.assertEqual([s.total for s in history.load_history(folder=self.folder)], [2])
 
+    def test_a_file_is_read_once_until_it_changes(self):
+        import os
+        from unittest import mock
+        path = history.save_scan(_devices(2), {}, folder=self.folder)
+        with mock.patch.object(history, "load_json", wraps=history.load_json) as load:
+            history.load_history(folder=self.folder)
+            history.inventory(folder=self.folder)
+            self.assertEqual(load.call_count, 1)
+            history.export_json(_devices(5), path)               # rewritten in place
+            os.utime(path, ns=(1, 1))
+            self.assertEqual(history.load_history(folder=self.folder)[0].total, 5)
+            self.assertEqual(load.call_count, 2)
+
     def test_inventory_follows_each_device_across_scans(self):
         nas = Device(ip_address="10.0.0.9", mac_address="aa:bb:cc:00:00:09")
         moved = Device(ip_address="10.0.0.20", mac_address="AA:BB:CC:00:00:09")
@@ -218,3 +231,18 @@ class WindowSavesCompleteScans(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CsvSafety(unittest.TestCase):
+
+    def test_a_hostile_device_name_is_not_a_formula_in_excel(self):
+        import csv
+        from weftscan.actions.exporter import export_csv
+        from weftscan.core.models import csv_safe
+        self.assertEqual(csv_safe('=HYPERLINK("http://x")'), '\'=HYPERLINK("http://x")')
+        self.assertEqual((csv_safe("-"), csv_safe(-3), csv_safe("TV")), ("-", -3, "TV"))
+        with tempfile.TemporaryDirectory() as folder:
+            path = export_csv([Device(ip_address="10.0.0.9", hostname="=cmd|' /C calc'!A0")],
+                              Path(folder) / "out.csv")
+            rows = list(csv.reader(path.open(encoding="utf-8-sig"), delimiter=";"))
+        self.assertTrue(rows[1][2].startswith("'="))

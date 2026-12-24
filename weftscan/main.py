@@ -18,8 +18,27 @@ if __package__ in (None, ""):
     __package__ = "weftscan"
 
 import logging
+from logging.handlers import RotatingFileHandler
 
+from .core.paths import LOG_NAME, data_dir
 from .interface.ui import APP_AUTHOR, APP_NAME, launch
+
+
+def _log_handlers() -> list[logging.Handler]:
+    """The console when there is one, plus ``weftscan.log`` in the data folder.
+
+    The log is what *Help › Copy details for a bug report* attaches, so a
+    "it does not work" report comes with the error that caused it.
+    """
+    handlers: list[logging.Handler] = [logging.StreamHandler()] if sys.stderr else []
+    try:
+        folder = data_dir()
+        folder.mkdir(parents=True, exist_ok=True)
+        handlers.append(RotatingFileHandler(folder / LOG_NAME, maxBytes=500_000,
+                                            backupCount=1, encoding="utf-8"))
+    except OSError:
+        pass                         # a read-only USB stick: run without the file
+    return handlers
 
 
 def main() -> int:
@@ -27,7 +46,10 @@ def main() -> int:
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s %(levelname)-8s %(name)s: %(message)s",
+        handlers=_log_handlers(),
     )
+    sys.excepthook = lambda *exc: logging.getLogger("weftscan").critical(
+        "Unhandled error", exc_info=exc)
     logging.getLogger(__name__).debug("Starting %s by %s", APP_NAME, APP_AUTHOR)
 
     try:

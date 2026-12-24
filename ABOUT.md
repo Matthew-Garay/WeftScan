@@ -4,7 +4,7 @@
 
 ## About
 
-A Windows desktop application that scans the local network, discovers connected devices, checks open TCP ports, identifies each device's model and operating system and audits its security posture. It gives visibility over the devices on a local network without installing complex tools or running a server. Runs locally on Windows; scan results never leave the computer, and it only goes online for the tools that need it (Internet test, connection diagnosis, WHOIS, DNS).
+A Windows desktop application that scans the local network, discovers connected devices, checks open TCP ports, identifies each device's model and operating system and audits its security posture. It gives visibility over the devices on a local network without installing complex tools or running a server. Runs locally on Windows; scan results never leave the computer, and it only goes online for the tools that need it (Internet test, connection diagnosis, WHOIS, DNS) and for one update check per start, which can be turned off.
 
 ## Main features
 

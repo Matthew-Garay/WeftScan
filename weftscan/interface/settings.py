@@ -12,6 +12,7 @@ import logging
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
+from .. import i18n
 from ..core.paths import data_dir
 
 logger = logging.getLogger(__name__)
@@ -79,6 +80,9 @@ class Settings:
     schedule_time: str = "08:00"
     schedule_range: str = ""
     schedule_folder: str = ""
+    #: Ask GitHub once per start whether a newer version exists.
+    check_updates: bool = True
+    schedule_day: str = "MON"
 
     def remember_range(self, target: str, limit: int = 12) -> None:
         target = target.strip()
@@ -91,7 +95,8 @@ class Settings:
         candidates = (path,) if path else _source_files()
         data = next(filter(None, map(_read_dict, candidates)), None)
         if data is None:
-            return cls()
+            # First start: speak the language Windows is set to.
+            return cls(language=i18n.system_language())
         known = {f.name for f in fields(cls)}
         settings = cls()
         for key, value in data.items():

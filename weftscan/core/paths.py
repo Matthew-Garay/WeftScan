@@ -11,6 +11,8 @@ import sys
 from pathlib import Path
 
 PORTABLE_FOLDER = "WeftScan-data"
+#: Error log in the data folder, attached to bug reports.
+LOG_NAME = "weftscan.log"
 
 
 def data_dir(executable: str | None = None, frozen: bool | None = None) -> Path:

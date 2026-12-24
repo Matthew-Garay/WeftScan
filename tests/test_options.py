@@ -79,6 +79,23 @@ class SettingsFile(unittest.TestCase):
             path.write_text(json.dumps({"language": "es"}), encoding="utf-8-sig")
             self.assertEqual(Settings.load(path).language, "es")
 
+    def test_first_start_speaks_the_windows_language(self):
+        try:
+            from weftscan.interface.settings import Settings
+        except Exception as exc:  # pragma: no cover - no tkinter
+            self.skipTest(str(exc))
+        from unittest import mock
+        from weftscan import i18n
+
+        self.assertEqual(i18n.system_language(0x080A), "es")    # Spanish (Mexico)
+        self.assertEqual(i18n.system_language(0x0411), "en")    # Japanese: not offered
+        with tempfile.TemporaryDirectory() as folder, \
+                mock.patch.object(i18n, "system_language", return_value="fr"):
+            path = Path(folder) / "settings.json"
+            self.assertEqual(Settings.load(path).language, "fr")
+            Settings(language="en").save(path)                  # a choice already made stays
+            self.assertEqual(Settings.load(path).language, "en")
+
     def test_settings_from_the_old_names_are_picked_up(self):
         try:
             from weftscan.interface import settings

@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Iterable
 
 from ..analysis.stats import network_stats
-from ..core.models import Device
+from ..core.models import Device, csv_safe
 from ..core.paths import data_dir
 from .exporter import export_json, load_json
 
@@ -49,6 +49,7 @@ def save_scan(devices: Iterable[Device], session: dict, folder: Path | None = No
     for old in sorted(folder.glob("scan-*.json"))[:-keep]:
         try:
             old.unlink()
+            _parsed.pop(old, None)
         except OSError:
             logger.warning("Could not remove old history file %s", old)
     return path
@@ -60,11 +61,25 @@ def scans(folder: Path | None = None, limit: int = KEEP):
     for path in sorted(folder.glob("scan-*.json"))[-limit:]:
         try:
             when = datetime.strptime(path.stem[len("scan-"):], _STAMP)
-            devices, session = load_json(path)
-        except ValueError:
+            devices, session = _load(path)
+        except (ValueError, OSError):
             logger.warning("Skipping unreadable history file %s", path)
             continue
         yield when, path, devices, session
+
+
+#: path -> (modification time, devices, session). Opening a file costs ~20 ms
+#: (antivirus), so 200 files froze the window for seconds after every scan;
+#: now only a new or changed file is read. Callers copy before changing a device.
+_parsed: dict[Path, tuple[int, list[Device], dict]] = {}
+
+
+def _load(path: Path) -> tuple[list[Device], dict]:
+    stamp = path.stat().st_mtime_ns
+    cached = _parsed.get(path)
+    if cached is None or cached[0] != stamp:
+        cached = _parsed[path] = (stamp, *load_json(path))
+    return cached[1], cached[2]
 
 
 def load_history(folder: Path | None = None, limit: int = 30) -> list[ScanSummary]:
@@ -164,10 +179,10 @@ def export_inventory(records: dict[str, SeenRecord], path: str | Path,
         writer.writerow(INVENTORY_COLUMNS)
         for key, record in ordered:
             device = record.device
-            writer.writerow([key, names.get(key) or device.hostname, device.category,
+            writer.writerow(map(csv_safe, [key, names.get(key) or device.hostname, device.category,
                              device.vendor, device.model,
                              f"{record.first_seen:%Y-%m-%d %H:%M}",
                              f"{record.last_seen:%Y-%m-%d %H:%M}", record.times_seen,
                              " ".join(record.ips), device.ip_address,
-                             "yes" if key in present else "no"])
+                             "yes" if key in present else "no"]))
     return target

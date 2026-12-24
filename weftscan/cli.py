@@ -111,7 +111,7 @@ def build_request(args: argparse.Namespace, target: str):
 def _type_label(device: Device) -> str:
     """The category the window shows; the TTL fingerprint only when none was decided."""
     if device.category:
-        return category_name(device.category)
+        return i18n.tr(category_name(device.category))
     return i18n.device_type_label(device.device_type)
 
 
