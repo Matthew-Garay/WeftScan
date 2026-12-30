@@ -33,6 +33,9 @@ _rd.txt
 *.db
 *.sqlite3
 inventory.json
+# Watch mode's trusted list (and Vigía Wi-Fi's) belong to the user's data folder
+trusted.json
+conocidos.json
 
 # Editors and operating system
 .vscode/

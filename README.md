@@ -25,7 +25,8 @@ WeftScan finds every device on your network, tells you what each one is, checks 
 - **Finds every device** and names it: computer, phone, printer, camera, TV, router… often with the exact brand and model.
 - **Checks open ports** and explains each one in plain words.
 - **Audits security without touching anything:** weak or expired TLS, login pages without encryption, anonymous FTP, SMBv1, default SNMP, ports opened on the router through UPnP, outdated software, ARP spoofing and IP conflicts. No password guessing.
-- **Diagnoses "no Internet"** step by step, with a fix for each problem.
+- **Watch mode:** keep a list of the devices you trust; WeftScan rescans every few minutes and sends a Windows notification when an **unknown** device joins your network.
+- **Diagnoses "no Internet" step by step, with a fix for each problem.
 - **Overview, history and network map:** statistics, trends, a map of the network and a comparison of any two scans.
 - **Wi-Fi analyzer, internet speed test and a live monitor** for the hosts you care about.
 - **Scheduled scans** with an HTML report, and **HTML / PDF security reports** on demand.
@@ -81,7 +82,8 @@ WeftScan probes other machines. Only scan networks you own or are allowed to tes
 - **Wi-Fi analyzer:** your connection's signal, band, channel, standard and speed, the networks around (open or outdated security in red), access points per channel and which channel is least crowded.
 - **Internet test:** public IP, latency, jitter and download / upload speed (speed.cloudflare.com), on demand from the Tools page.
 - **Alerts:** new devices, a risk that went up or a watched host going down flash the taskbar and mark the window title while WeftScan is in the background.
-- **Change detection:** devices never seen before are flagged **NEW**, devices that stopped answering are listed as **gone** (Ctrl+D), and an optional **auto-rescan** (every 5-60 min) alerts you when something changes.
+- **Change detection:** devices never seen before are flagged **NEW** and devices that stopped answering are listed as **gone** (Ctrl+D).
+- **Watch mode:** *Trust…* (right-click or *Edit*) puts a device on your trusted list with a name you choose, kept by MAC address in your data folder; *Forget* takes it off. The **Trust** column marks every device *Trusted* or **UNKNOWN**. Tick **Watch** above the table and WeftScan rescans every 5-60 minutes (5 by default, *Options*) while it is open, and sends a Windows notification the first time each unknown device shows up in the session. Your own computer, broadcast and multicast addresses never count. A list from Vigía Wi-Fi (`conocidos.json`) works as it is: copy it into the data folder as `trusted.json`.
 - **Your own names:** give any device a custom name and a note (F2); they follow its MAC address even when its IP changes. Favorites (★) are remembered between sessions.
 - **Plain-language ports:** the details panel explains what each common port is for and notes when it is unusual for that type of device.
 - **Router page:** opens the router's settings page in one click.

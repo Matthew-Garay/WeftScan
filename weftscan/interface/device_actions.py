@@ -1,4 +1,4 @@
-"""What the window does to one device or a selection: open it, rename it, rescan it, wake it, power it off, copy it.
+"""What the window does to one device or a selection: open it, rename it, trust it, rescan it, wake it, power it off, copy it.
 
 Part of :class:`ui.ScannerApp`; split out of ui.py so each file has one job.
 """
@@ -13,10 +13,12 @@ import threading
 import tkinter as tk
 from tkinter import messagebox, ttk
 from ..i18n import tr
+from ..actions import trust
 from ..actions.menu import best_web_port, open_remote_desktop, open_web, remote_power_async, wake_device
 from ..core.models import APP_NAME
 from ..nettools import tools as nettools
-from .widgets import TREE_COLUMNS, device_key, device_row, ip_key, open_ports
+from .widgets import (TREE_COLUMNS, device_key, device_row, display_name, ip_key, open_ports,
+                      watched_mac)
 from .constants import SMB_PORTS, TAB_MONITOR, TAB_TOOLS
 from ..core.devicetype import CATEGORY_NAMES
 
@@ -57,14 +59,52 @@ class DeviceActionsMixin:
         if ip:
             self._edit_label(ip)
 
-    def _edit_label(self, ip: str) -> None:
-        """Small dialog to give a device a custom name and a note."""
+    def _trust_selected(self) -> None:
+        ip = self._tree.get_selected_ip()
+        if ip:
+            self._trust(ip)
+
+    def _forget_selected(self) -> None:
+        ip = self._tree.get_selected_ip()
+        if ip:
+            self._forget_trust(ip)
+
+    def _trust_key(self, ip: str) -> str | None:
+        """The device's MAC as the trusted list stores it; None when it has none usable."""
+        device = self._devices.get(ip)
+        return watched_mac(device) if device else None
+
+    def _trust(self, ip: str) -> None:
+        """Ask for a name and put the device on the trusted list (the name is shared with Rename)."""
+        if self._trust_key(ip) is None:
+            messagebox.showinfo(APP_NAME, tr("This device has no MAC address, so watch mode "
+                                             "cannot recognise it."), parent=self)
+            return
+        self._edit_label(ip, trusting=True)
+
+    def _forget_trust(self, ip: str) -> None:
+        mac = self._trust_key(ip)
+        if mac in self._trusted:
+            del self._trusted[mac]
+            self._save_trusted()
+
+    def _save_trusted(self) -> None:
+        try:
+            trust.save(self._trusted, self._trust_path())
+        except OSError as exc:
+            messagebox.showerror(APP_NAME, tr("Could not save the trusted list: {0}").format(exc),
+                                 parent=self)
+        self._tree.set_marks(self._favorites, aliases=self._aliases(), trusted=self._trust_marks())
+        self._update_summary()
+
+    def _edit_label(self, ip: str, trusting: bool = False) -> None:
+        """Small dialog to give a device a custom name and a note (and, when trusting, trust it)."""
         device = self._devices.get(ip)
         if device is None:
             return
         current = self._label_for(device)
         window = tk.Toplevel(self)
-        window.title(tr("Rename device"))
+        window.title(tr("Trust device") if trusting else tr("Rename device"))
         window.resizable(False, False)
         window.transient(self)
         frame = ttk.Frame(window, padding=12)
@@ -77,7 +117,8 @@ class DeviceActionsMixin:
         ttk.Label(frame, text=tr("Name:")).grid(row=1, column=0, sticky="w", padx=(0, 8))
         name = ttk.Entry(frame, width=40)
         name.grid(row=1, column=1, sticky="ew", pady=2)
-        name.insert(0, current.get("name", ""))
+        name.insert(0, current.get("name", "") or (
+            self._trusted.get(self._trust_key(ip), "") or display_name(device) if trusting else ""))
         ttk.Label(frame, text=tr("Note:")).grid(row=2, column=0, sticky="w", padx=(0, 8))
         note = ttk.Entry(frame, width=40)
         note.grid(row=2, column=1, sticky="ew", pady=2)
@@ -94,6 +135,11 @@ class DeviceActionsMixin:
                        if key and key == current.get("type")), tr("Automatic")))
 
         def save() -> None:
+            if trusting:
+                if not name.get().strip():
+                    name.focus_set()  # a trusted device needs a name
+                    return
+                self._trusted[self._trust_key(ip)] = name.get().strip()
             self.set_label(ip, name.get(), note.get(), category=choices.get(kind.get(), ""))
             window.destroy()
 
@@ -113,6 +159,10 @@ class DeviceActionsMixin:
             return
         key = device_key(device)
         name, note = name.strip(), note.strip()
+        mac = self._trust_key(ip)
+        if mac in self._trusted and name:
+            self._trusted[mac] = name  # one name per device: Rename also renames it in the list
+            self._save_trusted()
         if name or note or category:
             label = {"name": name, "note": note}
             if category:
@@ -263,7 +313,8 @@ class DeviceActionsMixin:
             return
         header = "\t".join(label for label, *_rest in TREE_COLUMNS)
         rows = [header] + ["\t".join(device_row(self._devices[ip],
-                                                self._label_for(self._devices[ip]).get("name", "")))
+                                                self._label_for(self._devices[ip]).get("name", ""),
+                                                self._trust_marks()))
                            for ip in ips if ip in self._devices]
         self._copy("\n".join(rows))
         self._set_status(tr("Copied {0} row(s)").format(len(rows) - 1))

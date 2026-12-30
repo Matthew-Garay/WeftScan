@@ -67,8 +67,10 @@ class Settings:
     #: and the range it covered, to report what disappeared.
     last_scan: dict[str, dict] = field(default_factory=dict)
     last_scan_range: str = ""
-    #: Minutes between automatic rescans; 0 disables them.
-    auto_rescan: int = 0
+    #: Watch mode: rescan every ``watch_minutes`` while the window is open and
+    #: send a Windows notification for devices not on the trusted list.
+    watch: bool = False
+    watch_minutes: int = 5
     #: Most recent ranges typed in the address box, newest first.
     range_history: list[str] = field(default_factory=list)
     #: Window "WxH+X+Y" and state, restored at start-up.
@@ -104,6 +106,9 @@ class Settings:
                 setattr(settings, key, value)
             elif key == "timeout" and isinstance(value, int):
                 settings.timeout = float(value)
+            elif key == "auto_rescan" and isinstance(value, int) and value > 0:
+                # Before 5.4 the rescans had their own switch; it became watch mode.
+                settings.watch, settings.watch_minutes = True, value
         return settings
 
     def save(self, path: Path | None = None) -> None:

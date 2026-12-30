@@ -51,6 +51,7 @@ from ..actions.history import (
     save_scan,
     scans,
 )
+from ..actions import trust
 from ..analysis.checks import run_checks
 from ..analysis.exposure import exposure_findings, exposure_score
 from ..core.models import APP_NAME, Device, ScannerEvent
@@ -86,6 +87,7 @@ from . import settings as settings_module
 from .settings import Settings
 from .tools_tab import ToolsTab
 from .widgets import (
+    COL_TYPE,
     TREE_COLUMNS,
     AddressMap,
     CheckBox,
@@ -94,11 +96,13 @@ from .widgets import (
     ViewStack,
     device_key,
     device_row,
+    display_name,
     ip_key,
     matches_filter,
     open_ports,
     range_addresses,
     scrolled,
+    watched_mac,
 )
 
 logger = logging.getLogger(__name__)
@@ -140,8 +144,8 @@ PHASE_TEXT = {
 TIMEOUTS = ("0.2", "0.3", "0.5", "1.0", "2.0")
 THREADS = ("100", "250", "500", "1000", "1500", "2000")
 AUTO_ADAPTER = "Automatic"
-#: Auto-rescan choices shown in the options strip -> minutes (0 = off).
-AUTO_RESCAN = {"Off": 0, "5 min": 5, "15 min": 15, "30 min": 30, "60 min": 60}
+#: Watch-mode intervals shown in the options strip -> minutes.
+WATCH_MINUTES = {"5 min": 5, "15 min": 15, "30 min": 30, "60 min": 60}
 
 
 
@@ -189,6 +193,10 @@ class ScannerApp(MenusMixin, DeviceActionsMixin, ReportsMixin, tk.Tk):
         self._auto_job: str | None = None
         self._auto_due = 0.0
         self._auto_run = False
+        #: Trusted devices (MAC -> name) and the unknown MACs already announced
+        #: this session, so watch mode warns about each one once.
+        self._trusted: dict[str, str] = trust.load(self._trust_path())
+        self._announced: set[str] = set()
         #: Shared-folder lookups already done (or running) per IP.
         self._shares_requested: set[str] = set()
         #: IPs with a shut down / restart / cancel still waiting for shutdown.exe.
@@ -418,7 +426,7 @@ class ScannerApp(MenusMixin, DeviceActionsMixin, ReportsMixin, tk.Tk):
         self._threads_menu = ttk.Combobox(row, values=list(THREADS), width=6, state="readonly")
         self._threads_menu.pack(side="left")
         caption(tr("Rescan every"))
-        self._auto_menu = ttk.Combobox(row, values=list(AUTO_RESCAN), width=7, state="readonly")
+        self._auto_menu = ttk.Combobox(row, values=list(WATCH_MINUTES), width=7, state="readonly")
         self._auto_menu.pack(side="left")
         self._auto_menu.bind("<<ComboboxSelected>>", lambda _e: self._on_auto_change())
 
@@ -445,6 +453,8 @@ class ScannerApp(MenusMixin, DeviceActionsMixin, ReportsMixin, tk.Tk):
         self._summary_label.grid(row=1, column=0, sticky="w", pady=(theme.px(2), 0))
         actions = ttk.Frame(header, style="Paper.TFrame")
         actions.grid(row=0, column=1, rowspan=2, sticky="e")
+        self._watch_chk = CheckBox(actions, text=tr("Watch"), command=self._on_auto_change)
+        self._watch_chk.pack(side="left", padx=(0, theme.px(14)))
         self._only_open_chk = CheckBox(actions, text=tr("Only hosts with open ports"),
                                        command=self._apply_filter)
         self._only_open_chk.pack(side="left", padx=(0, theme.px(14)))
@@ -592,8 +602,10 @@ class ScannerApp(MenusMixin, DeviceActionsMixin, ReportsMixin, tk.Tk):
         (self._resolve_chk.select if s.resolve_hostnames else self._resolve_chk.deselect)()
         (self._identify_chk.select if s.identify_models else self._identify_chk.deselect)()
         (self._only_open_chk.select if s.only_open else self._only_open_chk.deselect)()
-        self._auto_menu.set(next((k for k, v in AUTO_RESCAN.items() if v == s.auto_rescan), "Off"))
-        self._tree.set_marks(self._favorites)
+        self._auto_menu.set(next((k for k, v in WATCH_MINUTES.items() if v == s.watch_minutes),
+                                 "5 min"))
+        (self._watch_chk.select if s.watch else self._watch_chk.deselect)()
+        self._tree.set_marks(self._favorites, trusted=self._trust_marks())
         self._tree.set_filter("", only_open=s.only_open)
         # The real range arrives from _detect_network a moment later; until
         # then show the last one used so the box is never empty.
@@ -611,7 +623,7 @@ class ScannerApp(MenusMixin, DeviceActionsMixin, ReportsMixin, tk.Tk):
         s.resolve_hostnames = bool(self._resolve_chk.get())
         s.identify_models = bool(self._identify_chk.get())
         s.only_open = bool(self._only_open_chk.get())
-        s.auto_rescan = AUTO_RESCAN.get(self._auto_menu.get(), 0)
+        s.watch, s.watch_minutes = self._watch_chk.get(), WATCH_MINUTES[self._auto_menu.get()]
         s.last_range = self._range_entry.get().strip()
         s.remember_range(s.last_range)
         self._range_entry.configure(values=s.range_history)
@@ -958,7 +970,9 @@ class ScannerApp(MenusMixin, DeviceActionsMixin, ReportsMixin, tk.Tk):
                 reasons.append(tr("risk went up on {0}").format(", ".join(rises)))
             if reasons:
                 self._alert(", ".join(reasons))
-        if complete and AUTO_RESCAN.get(self._auto_menu.get(), 0):
+            if self._watch_minutes():
+                self._announce_unknown()
+        if complete and self._watch_minutes():
             self._schedule_auto()
             status += tr("; next scan at {0:%H:%M}").format(
                 datetime.fromtimestamp(self._auto_due))
@@ -1044,6 +1058,10 @@ class ScannerApp(MenusMixin, DeviceActionsMixin, ReportsMixin, tk.Tk):
         diff = compare_scans(*same)
         return [ip for ip, (before, after) in diff.risk.items() if after > before]
 
+    def _trust_path(self) -> Path:
+        """Next to the settings file (the user's data folder), never in the repo."""
+        return Path(settings_module.SETTINGS_FILE).parent / trust.TRUST_NAME
+
     def _history_dir(self) -> Path:
         """Next to the settings file, so tests that redirect one redirect both."""
         return Path(settings_module.SETTINGS_FILE).parent / "history"
@@ -1103,6 +1121,10 @@ class ScannerApp(MenusMixin, DeviceActionsMixin, ReportsMixin, tk.Tk):
             details.append(tr("{0} need attention").format(risky))
         if self._new_devices:
             details.append(tr("{0} new").format(len(self._new_devices)))
+        if self._trusted or self._watch_chk.get():
+            unknown = trust.unknown(map(watched_mac, self._devices.values()), self._trusted)
+            if unknown:
+                details.append(tr("{0} unknown").format(len(unknown)))
         if self._gone:
             details.append(tr("{0} no longer answering").format(len(self._gone)))
         shown = self._tree.row_count()
@@ -1116,26 +1138,59 @@ class ScannerApp(MenusMixin, DeviceActionsMixin, ReportsMixin, tk.Tk):
         return self.settings.device_labels.get(device_key(device), {})
 
     def _aliases(self) -> dict[str, str]:
-        return {ip: self._label_for(d).get("name", "") for ip, d in self._devices.items()
-                if self._label_for(d).get("name")}
+        """Custom names: the Rename one, else the trusted list's (e.g. a copied Vigía list)."""
+        names = {ip: self._label_for(d).get("name") or self._trusted.get(watched_mac(d) or "", "")
+                 for ip, d in self._devices.items()}
+        return {ip: name for ip, name in names.items() if name}
 
     # ------------------------------------------------------------------ #
     # Automatic rescans
     # ------------------------------------------------------------------ #
+    def _watch_minutes(self) -> int:
+        """Minutes between watch-mode scans; 0 while watch mode is off."""
+        return WATCH_MINUTES.get(self._auto_menu.get(), 5) if self._watch_chk.get() else 0
+
     def _on_auto_change(self) -> None:
-        minutes = AUTO_RESCAN.get(self._auto_menu.get(), 0)
-        self.settings.auto_rescan = minutes
+        """The Watch switch or its interval changed."""
+        minutes = self._watch_minutes()
+        self.settings.watch = bool(minutes)
+        self.settings.watch_minutes = WATCH_MINUTES.get(self._auto_menu.get(), 5)
         self.settings.save()
         self._cancel_auto()
-        if minutes and self._devices and not self._scanning:
+        self._tree.set_marks(self._favorites, trusted=self._trust_marks())
+        self._update_summary()
+        if not minutes:
+            self._set_status(tr("Watch mode off"))
+        elif self._scanning:
+            pass  # the running scan schedules the next one when it ends
+        elif self._devices:
+            self._announce_unknown()
             self._schedule_auto()
-            self._set_status(tr("Auto-rescan every {0} min; next scan at {1:%H:%M}").format(minutes, datetime.fromtimestamp(self._auto_due)))
-        elif not minutes:
-            self._set_status(tr("Auto-rescan off"))
+            self._set_status(tr("Watching: a scan every {0} min; next scan at {1:%H:%M}").format(
+                minutes, datetime.fromtimestamp(self._auto_due)))
+        else:
+            self._auto_scan()
+
+    def _trust_marks(self) -> dict[str, str] | None:
+        """What the Trust column compares with: nothing until watch mode is used."""
+        return self._trusted if self._trusted or self._watch_chk.get() else None
+
+    def _announce_unknown(self) -> None:
+        """Windows notification for unknown devices not announced yet this session."""
+        fresh = trust.fresh_unknown(map(watched_mac, self._devices.values()),
+                                    self._trusted, self._announced)
+        if not fresh:
+            return
+        by_mac = {trust.normalize(d.mac_address): d for d in self._devices.values()}
+        names = [f"{display_name(by_mac[m], self._label_for(by_mac[m]).get('name', ''))} "
+                 f"({by_mac[m].ip_address})" for m in fresh]
+        text = tr("{0} unknown devices on your network: {1}").format(len(fresh), ", ".join(names))
+        theme.notify(APP_NAME, text)
+        self._alert(text)
 
     def _schedule_auto(self) -> None:
         self._cancel_auto()
-        minutes = AUTO_RESCAN.get(self._auto_menu.get(), 0)
+        minutes = self._watch_minutes()
         if minutes:
             self._auto_due = time.time() + minutes * 60
             self._auto_job = self.after(minutes * 60 * 1000, self._auto_scan)
@@ -1205,7 +1260,7 @@ class ScannerApp(MenusMixin, DeviceActionsMixin, ReportsMixin, tk.Tk):
                 ports = dev.ports_compact()
                 state = tr("Online") + (tr(", ports {0}").format(ports) if ports != "-" else "")
                 self._favs_list.insert("", "end", iid=ip, image=self.icons.device(dev.category),
-                                       values=(name, ip, device_row(dev)[2], state))
+                                       values=(name, ip, device_row(dev)[COL_TYPE], state))
             else:
                 self._favs_list.insert("", "end", iid=ip, image=self.icons.device("unknown"),
                                        values=(ip, ip, "", tr("Not found in the current results")),

@@ -394,3 +394,32 @@ def flash_taskbar(root: tk.Misc) -> None:
         ctypes.windll.user32.FlashWindowEx(ctypes.byref(info))
     except (AttributeError, OSError, ValueError, tk.TclError):
         pass
+
+
+#: Shows a Windows notification. Title, text and icon arrive as environment
+#: variables, never pasted into the script: device names come from the
+#: network and could otherwise inject PowerShell.
+_NOTIFY_PS = (
+    "Add-Type -AssemblyName System.Windows.Forms,System.Drawing;"
+    "$n=New-Object System.Windows.Forms.NotifyIcon;"
+    "$n.Icon=if(Test-Path -LiteralPath $env:WS_ICON){New-Object System.Drawing.Icon $env:WS_ICON}"
+    "else{[System.Drawing.SystemIcons]::Warning};"
+    "$n.Visible=$true;"
+    "$n.ShowBalloonTip(10000,$env:WS_TITLE,$env:WS_TEXT,'Warning');"
+    "Start-Sleep 10;$n.Dispose()")
+
+
+def notify(title: str, text: str) -> None:
+    """Windows notification in the corner of the screen; does nothing elsewhere."""
+    if sys.platform != "win32":
+        return
+    import os
+    import subprocess
+    env = dict(os.environ, WS_TITLE=title, WS_TEXT=text[:250],
+               WS_ICON=str(ICON_DIR.parent / "icon.ico"))
+    try:
+        subprocess.Popen(["powershell", "-NoProfile", "-NonInteractive", "-Command", _NOTIFY_PS],
+                         env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         creationflags=subprocess.CREATE_NO_WINDOW)
+    except OSError:
+        pass

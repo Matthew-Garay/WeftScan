@@ -56,6 +56,9 @@ class MenusMixin:
         m_edit.add_separator()
         m_edit.add_command(label=tr("Find…"), accelerator="Ctrl+F", command=self._focus_filter)
         m_edit.add_command(label=tr("Rename…"), accelerator="F2", command=self._rename_selected)
+        m_edit.add_separator()
+        m_edit.add_command(label=tr("Trust…"), command=self._trust_selected)
+        m_edit.add_command(label=tr("Forget"), command=self._forget_selected)
         bar.add_cascade(label=tr("Edit"), menu=m_edit)
 
         m_view = tk.Menu(bar, tearoff=0)
@@ -272,6 +275,11 @@ class MenusMixin:
         menu.add_separator()
 
         menu.add_command(label=tr("Rename…"), accelerator="F2", command=lambda: self._edit_label(ip))
+        if self._trust_key(ip) in self._trusted:
+            menu.add_command(label=tr("Forget"), command=lambda: self._forget_trust(ip))
+        else:
+            menu.add_command(label=tr("Trust…"), state=state(self._trust_key(ip) is not None),
+                             command=lambda: self._trust(ip))
         menu.add_command(label=tr("Remove from favorites") if ip in self._favorites
                          else tr("Add to favorites"), command=lambda: self._toggle_favorite(ip))
         m_copy = tk.Menu(menu, tearoff=0)

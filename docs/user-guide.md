@@ -46,7 +46,7 @@ screenshots use the fictional sample network in `docs/sample-results.json`.
    **Stop** (Esc) ends it early.
 
 **Options** (F8) adds the adapter, timeout, threads, name resolution, model
-identification and an **auto-rescan** every 5-60 minutes.
+identification and how often **watch mode** rescans (every 5-60 minutes).
 
 ## 3. Devices
 
@@ -147,13 +147,31 @@ checks stay under), **jitter** (how much latency jumps between checks),
 uptime, checks and losses. Select a host to see its latency chart. **Export
 CSV** saves the table.
 
-## 9. Alerts
+## 9. Alerts and watch mode
 
 When a complete scan finds **new devices**, a device's **risk goes up**
 compared with the previous scan of the same range, or a watched host **goes
 down**, WeftScan beeps. If the window is not in front it also flashes its
 taskbar button and shows **(!)** with the reason in its title until you come
 back to it. The first scan of a range never alerts: it is the baseline.
+
+**Watch mode** tells you when a device you do not know joins your network.
+
+1. Right-click each device you recognise and choose **Trust…** (also in
+   *Edit*). Give it a name: it is the same name as *Rename*. The **Trust**
+   column now says *Trusted* for it and **UNKNOWN** for the rest.
+2. Tick **Watch** above the table. WeftScan scans now and then again every 5
+   minutes (change it in *Options*) while the window is open.
+3. When an unknown device shows up, Windows shows a notification with its
+   name and address. Each device is announced once per session, so a
+   neighbour's phone that stays connected does not keep interrupting you.
+
+**Forget** takes a device off the list. Your own computer and broadcast or
+multicast addresses never count as unknown, and a device without a MAC
+address (behind another router, for example) cannot be trusted. The list is
+`trusted.json` in the data folder (`%USERPROFILE%\.weftscan`, or
+`WeftScan-data` in portable mode). It uses the format of Vigía Wi-Fi's
+`conocidos.json`, so that file can be copied in under the new name.
 
 ## 10. Wi-Fi
 

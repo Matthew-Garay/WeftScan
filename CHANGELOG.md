@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- **Watch mode:** a trusted list of devices (by MAC, with the name you
+  choose), a **Trust** column that marks every device *Trusted* or
+  **UNKNOWN**, *Trust…* and *Forget* in the right-click and *Edit* menus, and a
+  **Watch** switch that rescans every 5-60 minutes and sends a Windows
+  notification the first time each unknown device appears in the session.
+  It replaces the *Rescan every* setting (an existing auto-rescan carries
+  over). The list is `trusted.json` in the data folder, in Vigía Wi-Fi's
+  `conocidos.json` format.
+
 ## 5.3.0
 
 - **First start in your language:** WeftScan follows the Windows display

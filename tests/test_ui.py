@@ -10,6 +10,7 @@ The engine is replaced by events pushed straight onto the queue, exactly as
 are redirected to a temporary folder so the user's own file is never touched.
 """
 
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -20,7 +21,7 @@ try:
     from weftscan.interface import settings as settings_module
     from weftscan.interface import ui
     from weftscan.interface.settings import Settings
-    from weftscan.interface.widgets import COL_PORTS
+    from weftscan.interface.widgets import COL_PORTS, COL_TRUST, COL_TYPE
     _GUI = True
 except Exception:  # pragma: no cover - no tkinter, no interface
     _GUI = False
@@ -224,7 +225,7 @@ class Labels(WindowTestCase):
         again.category = "phone"
         self._pump(ScannerEvent("Device", device=again))
         self.assertEqual(self.app._devices["10.0.0.80"].category, "tv")
-        self.assertEqual(self.app._tree.row_values("10.0.0.80")[2], "TV")
+        self.assertEqual(self.app._tree.row_values("10.0.0.80")[COL_TYPE], "TV")
 
     def test_clearing_both_fields_removes_the_label(self):
         self._pump(ScannerEvent("Device", device=_device("10.0.0.3", "cam")))
@@ -234,21 +235,101 @@ class Labels(WindowTestCase):
         self.assertEqual(Settings.load().device_labels, {})
 
 
-class AutoRescan(WindowTestCase):
+class WatchMode(WindowTestCase):
+    """Watch mode: rescans every N minutes and warns once about each unknown device."""
+
+    def _watch(self, minutes="15 min"):
+        self.app._auto_menu.set(minutes)
+        self.app._watch_chk.select()
 
     def test_a_complete_scan_schedules_the_next_one(self):
-        self.app._auto_menu.set("15 min")
+        self._watch()
         self._finish(_device("10.0.0.1"))
         self.assertIsNotNone(self.app._auto_job)
         self.assertIn("next scan at", self.app._status_label.cget("text"))
 
-    def test_off_cancels_the_pending_scan(self):
-        self.app._auto_menu.set("15 min")
+    def test_switching_off_cancels_the_pending_scan(self):
+        self._watch()
         self._finish(_device("10.0.0.1"))
-        self.app._auto_menu.set("Off")
+        self.app._watch_chk.deselect()
         self.app._on_auto_change()
         self.assertIsNone(self.app._auto_job)
-        self.assertEqual(Settings.load().auto_rescan, 0)
+        self.assertFalse(Settings.load().watch)
+
+    def test_off_does_not_schedule(self):
+        self.app._auto_menu.set("15 min")
+        self._finish(_device("10.0.0.1"))
+        self.assertIsNone(self.app._auto_job)
+
+    def test_old_auto_rescan_setting_turns_into_watch_mode(self):
+        settings_module.SETTINGS_FILE.write_text('{"auto_rescan": 30}', encoding="utf-8")
+        loaded = Settings.load()
+        self.assertTrue(loaded.watch)
+        self.assertEqual(loaded.watch_minutes, 30)
+
+    def test_unknown_devices_are_announced_once(self):
+        sent = []
+        original = ui.theme.notify
+        ui.theme.notify = lambda title, text: sent.append(text)
+        try:
+            self._watch()
+            self._finish(_device("10.0.0.1", "cam", mac="AA:BB:CC:00:00:01"))
+            self._finish(_device("10.0.0.1", "cam", mac="AA:BB:CC:00:00:01"))
+            self._finish(_device("10.0.0.1", "cam", mac="AA:BB:CC:00:00:01"),
+                         _device("10.0.0.2", "tv", mac="AA:BB:CC:00:00:02"))
+        finally:
+            ui.theme.notify = original
+        self.assertEqual(len(sent), 2)
+        self.assertIn("cam (10.0.0.1)", sent[0])
+        self.assertIn("tv (10.0.0.2)", sent[1])
+        self.assertNotIn("cam", sent[1])
+
+    def test_trust_marks_the_row_and_survives_a_restart(self):
+        self._finish(_device("10.0.0.1", "cam", mac="AA:BB:CC:00:00:01"))
+        self.assertEqual(self.app._tree.row_values("10.0.0.1")[COL_TRUST], "")
+        self.app._watch_chk.select()
+        self.app._update_summary()
+        self.app._trusted["aa-bb-cc-00-00-01"] = "Door camera"
+        self.app.set_label("10.0.0.1", "Door camera")
+        self.assertEqual(self.app._tree.row_values("10.0.0.1")[COL_TRUST], "Trusted")
+        self.assertEqual(self.app._tree.row_values("10.0.0.1")[0], "Door camera")
+        saved = settings_module.SETTINGS_FILE.parent / "trusted.json"
+        self.assertEqual(json.loads(saved.read_text(encoding="utf-8")),
+                         {"aa-bb-cc-00-00-01": "Door camera"})
+        self.app._forget_trust("10.0.0.1")
+        self.assertEqual(self.app._tree.row_values("10.0.0.1")[COL_TRUST], "UNKNOWN")
+        self.assertEqual(self.app._tree.row_values("10.0.0.1")[0], "Door camera")
+        self.assertEqual(json.loads(saved.read_text(encoding="utf-8")), {})
+
+    def test_this_computer_is_never_reported(self):
+        sent = []
+        original = ui.theme.notify
+        ui.theme.notify = lambda title, text: sent.append(text)
+        me = _device("10.0.0.9", "my-pc", mac="AA:BB:CC:00:00:09")
+        me.category = "this_computer"
+        try:
+            self._watch()
+            self._finish(me)
+        finally:
+            ui.theme.notify = original
+        self.assertEqual(sent, [])
+        self.assertEqual(self.app._tree.row_values("10.0.0.9")[COL_TRUST], "")
+
+    def test_a_copied_vigia_list_names_the_devices(self):
+        (settings_module.SETTINGS_FILE.parent / "trusted.json").write_text(
+            '{"aa-bb-cc-00-00-01": "Living room TV"}', encoding="utf-8")
+        self.app.destroy()
+        self.app = ui.ScannerApp(settings=Settings(last_range="10.0.0.0/24"))
+        self.app.withdraw()
+        self._finish(_device("10.0.0.1", "tv", mac="AA:BB:CC:00:00:01"))
+        self.assertEqual(self.app._tree.row_values("10.0.0.1")[0], "Living room TV")
+        self.assertEqual(self.app._tree.row_values("10.0.0.1")[COL_TRUST], "Trusted")
+
+    def test_renaming_a_trusted_device_renames_it_in_the_list(self):
+        self._finish(_device("10.0.0.1", "cam", mac="AA:BB:CC:00:00:01"))
+        self.app._trusted["aa-bb-cc-00-00-01"] = "Cam"
+        self.app.set_label("10.0.0.1", "Garden camera")
+        self.assertEqual(self.app._trusted, {"aa-bb-cc-00-00-01": "Garden camera"})
 
 
 class AutomaticRange(WindowTestCase):
@@ -357,7 +438,7 @@ class NativeWindow(WindowTestCase):
         self.app._copy_selected()
         lines = self.app.clipboard_get().splitlines()
         self.assertEqual(len(lines), 3)
-        self.assertTrue(lines[0].startswith("Name\tIP"))
+        self.assertTrue(lines[0].startswith("Name\tTrust\tIP"))
         self.assertEqual(self.app._tree.get_selected_ips(), ["10.0.0.1", "10.0.0.2"])
 
     def test_bulk_context_menu_for_several_devices(self):

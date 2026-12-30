@@ -25,7 +25,8 @@ from typing import Callable, NamedTuple
 
 from .. import i18n
 from ..i18n import tr
-from ..core.devicetype import category_name
+from ..core.devicetype import THIS_COMPUTER, category_name
+from ..actions import trust
 from ..actions.history import device_identity
 from ..analysis import portinfo
 from ..core.models import KNOWN_SERVICES, Device
@@ -34,6 +35,7 @@ from . import theme
 #: Columns of the results grid: (heading, width, anchor)
 TREE_COLUMNS: tuple[tuple[str, int, str], ...] = (
     ("Name", 180, "w"),
+    ("Trust", 112, "w"),
     ("IP address", 108, "w"),
     ("Type", 104, "w"),
     ("Brand & model", 210, "w"),
@@ -42,10 +44,11 @@ TREE_COLUMNS: tuple[tuple[str, int, str], ...] = (
     ("MAC address", 132, "w"),
 )
 COL_NAME = 0
-COL_IP = 1
-COL_TYPE = 2
-COL_PORTS = 4
-COL_RISK = 5
+COL_TRUST = 1
+COL_IP = 2
+COL_TYPE = 3
+COL_PORTS = 5
+COL_RISK = 6
 
 #: Company-form words dropped from a MAC vendor to get the brand people know.
 _VENDOR_NOISE = re.compile(
@@ -136,11 +139,31 @@ def display_name(device: Device, alias: str = "") -> str:
     return kind or device.ip_address
 
 
-def device_row(device: Device, alias: str = "") -> tuple[str, ...]:
+def watched_mac(device: Device) -> str | None:
+    """The MAC watch mode follows; None for this computer (it can be on the list or not
+    depending on the ARP table) and for devices without a real MAC."""
+    if device.category == THIS_COMPUTER:
+        return None
+    mac = trust.normalize(device.mac_address)
+    return mac if mac and trust.watchable(mac) else None
+
+
+def trust_label(device: Device, trusted: dict[str, str] | None) -> str:
+    """"Trusted" or "UNKNOWN" for watch mode; empty when the device has no usable MAC
+    or ``trusted`` is None (watch mode not in use)."""
+    mac = watched_mac(device)
+    if trusted is None or not mac:
+        return ""
+    return tr("Trusted") if mac in trusted else tr("UNKNOWN")
+
+
+def device_row(device: Device, alias: str = "", trusted: dict[str, str] | None = None
+               ) -> tuple[str, ...]:
     """Cell values of a device row, in :data:`TREE_COLUMNS` order."""
     ports = device.ports_compact()
     return (
         display_name(device, alias),
+        trust_label(device, trusted),
         device.ip_address,
         device_type_text(device),
         brand_model_text(device),
@@ -499,6 +522,8 @@ class DeviceTree(ttk.Frame):
         self._new: set[str] = set()
         #: ip -> custom name typed by the user.
         self._aliases: dict[str, str] = {}
+        #: Watch mode's trusted list, MAC -> name; None while watch mode is not in use.
+        self._trusted: dict[str, str] | None = None
         self._filter = ""
         self._only_open = False
         self._sort_col = COL_IP
@@ -583,8 +608,12 @@ class DeviceTree(ttk.Frame):
         self._rebuild()
 
     def set_marks(self, favorites: set[str], new: set[str] | None = None,
-                  aliases: dict[str, str] | None = None) -> None:
+                  aliases: dict[str, str] | None = None,
+                  trusted=...) -> None:
+        """``trusted``: the list, None to hide the Trust column's words, or leave out to keep."""
         self._favorites = set(favorites)
+        if trusted is not ...:
+            self._trusted = None if trusted is None else dict(trusted)
         if new is not None:
             self._new = set(new)
         if aliases is not None:
@@ -612,7 +641,7 @@ class DeviceTree(ttk.Frame):
                 self._restripe()
             return
         image = self._icons.device(device.category, self.badge_of(ip))
-        values = device_row(device, self._aliases.get(ip, ""))
+        values = device_row(device, self._aliases.get(ip, ""), self._trusted)
         if exists:
             self._tree.item(iid, image=image, values=values)
             self._tag(iid)
@@ -631,7 +660,7 @@ class DeviceTree(ttk.Frame):
             if child.startswith("share:"):
                 self._tree.delete(child)
         for name, kind, comment in shares:
-            values = (f"\\\\{ip}\\{name}", "", tr("Shared folder") if kind.lower().startswith(
+            values = (f"\\\\{ip}\\{name}", "", "", tr("Shared folder") if kind.lower().startswith(
                 ("disk", "disco")) else kind, comment, "", "", "")
             self._tree.insert(iid, "end", iid=f"share:{ip}:{name}", text="",
                               image=self._icons.folder, values=values, tags=("share",))
@@ -670,7 +699,9 @@ class DeviceTree(ttk.Frame):
     def _visible(self, device: Device) -> bool:
         if self._only_open and not open_ports(device):
             return False
-        return matches_filter(device, self._filter, self._aliases.get(device.ip_address, ""))
+        # The trust word joins the alias so "unknown" in the search box lists those devices.
+        return matches_filter(device, self._filter, self._aliases.get(device.ip_address, "")
+                              + " " + trust_label(device, self._trusted))
 
     def _tag(self, iid: str, index: int | None = None) -> None:
         if index is None:
@@ -707,7 +738,8 @@ class DeviceTree(ttk.Frame):
             return (len(open_ports(device)), ip_key(device.ip_address))
         if self._sort_col == COL_RISK:
             return (device.risk_score, ip_key(device.ip_address))
-        value = device_row(device, self._aliases.get(device.ip_address, ""))[self._sort_col]
+        value = device_row(device, self._aliases.get(device.ip_address, ""),
+                           self._trusted)[self._sort_col]
         return (value == "", value.lower(), ip_key(device.ip_address))
 
     def _insert_index(self, device: Device) -> int | str:
