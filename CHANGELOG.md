@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 5.4.0
 
 - **Watch mode:** a trusted list of devices (by MAC, with the name you
   choose), a **Trust** column that marks every device *Trusted* or
