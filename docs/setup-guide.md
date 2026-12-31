@@ -4,7 +4,7 @@ This guide helps you install and run WeftScan locally.
 
 ## Prerequisites
 
-- Windows 10 or Windows 11
+- Windows 11 (not yet tested on Windows 10)
 - Python 3.10 or later (3.13 recommended)
 - Administrator rights for the full discovery sweep (optional: without them
   the app runs in a limited mode)

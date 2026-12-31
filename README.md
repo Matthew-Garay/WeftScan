@@ -6,7 +6,7 @@
 
 **See the whole weave of your network. A free network scanner and security audit for Windows.**
 
-Windows 10 and 11 &nbsp;·&nbsp; One portable .exe &nbsp;·&nbsp; Five languages &nbsp;·&nbsp; MIT License
+Windows 11 &nbsp;·&nbsp; One portable .exe &nbsp;·&nbsp; Five languages &nbsp;·&nbsp; MIT License
 
 [Download WeftScan.exe](https://github.com/Matthew-Garay/WeftScan/releases/latest/download/WeftScan.exe) · [User guide](docs/user-guide.md) · [Website](https://matthew-garay.github.io/WeftScan/) · [What's new](CHANGELOG.md)
 
@@ -45,7 +45,7 @@ The [user guide](docs/user-guide.md) walks through every page.
 <table>
   <tr>
     <td align="center" valign="top" width="56"><img src="assets/requirements/windows.svg" alt="" width="40" height="40"></td>
-    <td valign="top"><b>Windows 10 or 11</b><br><sub>Nothing to install: it is one portable file.</sub></td>
+    <td valign="top"><b>Windows 11</b><br><sub>Not yet tested on Windows 10. Nothing to install: it is one portable file.</sub></td>
   </tr>
   <tr>
     <td align="center" valign="top" width="56"><img src="assets/requirements/admin.svg" alt="" width="40" height="40"></td>
@@ -110,7 +110,7 @@ WeftScan probes other machines. Only scan networks you own or are allowed to tes
 
 ### System prerequisites
 
-- Windows 10 or 11 (the application is designed for the Windows desktop).
+- Windows 11 (the application is designed for the Windows desktop; not yet tested on Windows 10).
 - Python 3.10 or later.
 - Administrator rights for the full discovery sweep (raw sockets and ARP). Without them the app still works in a limited mode and offers *Settings › Restart as administrator*.
 
