@@ -22,6 +22,7 @@ tests/         Regression tests (standard library only)
 tools/         Design-time scripts: make_icons.py (icon set, needs Pillow),
                make_sample.py (docs/sample-results.json)
                make_site.py (docs/index.html, the website)
+               make_screenshots.py (docs/screenshots and docs/demo.gif)
 ```
 
 Each layer may only import from the layers listed above it
