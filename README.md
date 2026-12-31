@@ -1,23 +1,18 @@
-<p align="center"><img src="docs/logo.png" alt="WeftScan logo" width="112"></p>
+<div align="center">
 
-<h1 align="center">WeftScan</h1>
+<img src="docs/logo.png" alt="WeftScan logo" width="112">
 
-<p align="center"><b>See the whole weave of your network.</b><br>
-A free network scanner and security audit for Windows.</p>
+# WeftScan
 
-<p align="center">
-  <a href="https://github.com/Matthew-Garay/WeftScan/releases/latest/download/WeftScan.exe"><b>⬇ Download WeftScan.exe</b></a> ·
-  <a href="docs/user-guide.md">User guide</a> ·
-  <a href="https://matthew-garay.github.io/WeftScan/">Website</a> ·
-  <a href="CHANGELOG.md">What's new</a>
-</p>
+**See the whole weave of your network. A free network scanner and security audit for Windows.**
 
-<p align="center">
-  <a href="https://github.com/Matthew-Garay/WeftScan/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Matthew-Garay/WeftScan"></a>
-  <a href="https://github.com/Matthew-Garay/WeftScan/actions/workflows/ci.yml"><img alt="Tests" src="https://github.com/Matthew-Garay/WeftScan/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/github/license/Matthew-Garay/WeftScan"></a>
-  <img alt="Windows 10 and 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6">
-</p>
+Windows 10 and 11 &nbsp;·&nbsp; One portable .exe &nbsp;·&nbsp; Five languages &nbsp;·&nbsp; MIT License
+
+[Download WeftScan.exe](https://github.com/Matthew-Garay/WeftScan/releases/latest/download/WeftScan.exe) · [User guide](docs/user-guide.md) · [Website](https://matthew-garay.github.io/WeftScan/) · [What's new](CHANGELOG.md)
+
+</div>
+
+<br>
 
 WeftScan finds every device on your network, tells you what each one is, checks its open ports and points out the loose threads: the services that put the network at risk. It is made for IT technicians and for whoever looks after a home or small-office network. One portable `.exe`, nothing to install.
 
@@ -43,6 +38,23 @@ WeftScan finds every device on your network, tells you what each one is, checks 
 3. For the full sweep (ARP, operating-system fingerprint) use *Settings › Restart as administrator*.
 
 The [user guide](docs/user-guide.md) walks through every page.
+
+## Requirements
+
+<table>
+  <tr>
+    <td align="center" valign="top" width="56"><img src="assets/requirements/windows.svg" alt="" width="40" height="40"></td>
+    <td valign="top"><b>Windows 10 or 11</b><br><sub>Nothing to install: it is one portable file.</sub></td>
+  </tr>
+  <tr>
+    <td align="center" valign="top" width="56"><img src="assets/requirements/admin.svg" alt="" width="40" height="40"></td>
+    <td valign="top"><b>Administrator (optional)</b><br><sub>Only for the ARP sweep and the operating-system fingerprint.</sub></td>
+  </tr>
+  <tr>
+    <td align="center" valign="top" width="56"><img src="assets/requirements/python.svg" alt="" width="40" height="40"></td>
+    <td valign="top"><b>Python 3.10+ (optional)</b><br><sub>Only to run it from source.</sub></td>
+  </tr>
+</table>
 
 ## Privacy
 
@@ -182,7 +194,21 @@ The program follows a layered architecture where each layer only imports from th
 
 Bug reports and ideas are welcome in [Issues](https://github.com/Matthew-Garay/WeftScan/issues/new/choose). To report a security problem privately, see [SECURITY.md](SECURITY.md).
 
-## Author
+## Contact
 
-Developed by: Matthew Ilveneff Garay Perez  
-GitHub: [Matthew-Garay](https://github.com/Matthew-Garay)
+<div align="center">
+
+<a href="https://matthew-garay.github.io/WeftScan/" title="WeftScan website"><img src="assets/contact/web.svg" alt="WeftScan website" width="52" height="52"></a>&nbsp;&nbsp;&nbsp;&nbsp;<a href="https://github.com/Matthew-Garay" title="GitHub"><img src="assets/contact/github.svg" alt="GitHub" width="52" height="52"></a>&nbsp;&nbsp;&nbsp;&nbsp;<a href="https://www.linkedin.com/in/matthewgarayperez/" title="LinkedIn"><img src="assets/contact/linkedin.svg" alt="LinkedIn" width="52" height="52"></a>
+
+</div>
+
+<br>
+
+---
+
+<div align="center">
+
+<sub><b>WeftScan</b> &nbsp;·&nbsp; <a href="LICENSE">MIT License</a></sub><br>
+<sub>Created by Matthew Garay.</sub>
+
+</div>
